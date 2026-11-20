@@ -4,7 +4,7 @@
   "owner_name": "Nottra",
   "owner_url": "https://github.com/Nottra",
   "repo_url": "https://github.com/Nottra/whatsapp-digital-secretary",
-  "description": "Gina è la segreteria digitale WhatsApp self-hosted di Nottra: risponde ai clienti, prepara preventivi PDF ed email, con approvazione umana.",
+  "description": "Segreteria digitale WhatsApp self-hosted per aziende: risponde ai clienti e prepara preventivi PDF, con ogni invio all'approvazione del titolare.",
   "locale": "it_IT",
   "language": "it",
   "analytics": {
