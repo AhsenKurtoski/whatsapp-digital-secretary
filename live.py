@@ -28,6 +28,7 @@ import cache as reply_cache
 import config
 import lead_intel
 import memory
+import prompt_firewall
 
 MAX_QUESTION = 500
 MAX_ANSWER = 1200
@@ -163,6 +164,10 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
     """Contesto completo per la risposta live: intento, lingua, memoria e cache."""
     question = str(question or "")[:MAX_QUESTION]
     result = lead_intel.classify(question)
+    # Livello deterministico contro la prompt injection: se il messaggio chiede
+    # istruzioni, segreti o cambio di ruolo, il modello riceve una istruzione
+    # esplicita di rifiuto (la persona resta la difesa principale).
+    security = prompt_firewall.scan(question)
     language = str(result.get("language") or "it")
     answer, source = faq_answer(question, language)
     if not answer and is_generic("x", question) and str(result.get("intent")) not in PERSONAL_INTENTS:
@@ -184,11 +189,13 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
         "intent": result.get("intent"),
         "score": result.get("score"),
         "language": language,
-        "suspicious": bool(result.get("suspicious")),
-        "signals": result.get("signals") or [],
+        "suspicious": bool(result.get("suspicious")) or security["blocked"],
+        "signals": (result.get("signals") or [])
+        + (["prompt_injection"] if security["blocked"] else []),
+        "security": security,
         "client_name": known_name,
         "context": context,
-        "guidance": guidance(result),
+        "guidance": ([prompt_firewall.guidance()] if security["blocked"] else []) + guidance(result),
     }
 
 

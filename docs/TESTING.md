@@ -16,6 +16,8 @@ python3 link_check.py
 python3 scripts/version_check.py    # pyproject, healthcheck.VERSION, CHANGELOG e README d'accordo
 python3 outbound_safety.py --self-test   # anti-ban: nessun numero a freddo, raffiche, notturni
 python3 outbound_queue.py --self-test    # coda dei messaggi non consegnati
+python3 prompt_firewall.py --self-test   # 15 attacchi bloccati, 20 messaggi legittimi passati
+python3 prompt_firewall.py --corpus      # esito del corpus, exit 1 se un attacco passa
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py

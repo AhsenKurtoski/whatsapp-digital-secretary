@@ -29,6 +29,7 @@ class DoctorTests(unittest.TestCase):
         for name in (
             "approval_mcp.py", "approval_store.py", "quote_pdf.py", "email_template.py",
             "config.py", "live.py", "lead_intel.py", "memory.py", "cache.py",
+            "prompt_firewall.py",
         ):
             (self.base / name).write_text(
                 (source_root / name).read_text(encoding="utf-8"), encoding="utf-8"

@@ -40,7 +40,7 @@ fi
 
 for script in monitor watchdog healthcheck contacts reminders gateway_policy doctor remote_access \
               lead_intel cache identity memory quotas router webhooks stats conversations gdpr backup live setup_wizard \
-              outbound_safety outbound_queue; do
+              outbound_safety outbound_queue prompt_firewall; do
   run python3 "$script.py" --self-test
 done
 
