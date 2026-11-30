@@ -98,6 +98,37 @@ def _check(check_id: str, label: str, status: str, detail: str, action: str = ""
     }
 
 
+def _check_backup(base: Path) -> dict:
+    """Ultimo backup cifrato: un timer fermo si scopre solo quando serve."""
+    folder = Path(base) / "backups"
+    archives: list[Path] = []
+    if folder.is_dir():
+        archives = sorted(
+            (p for p in folder.glob("gina-*.ginabk") if p.is_file() and not p.is_symlink()),
+            key=lambda path: path.stat().st_mtime,
+            reverse=True,
+        )
+    if not archives:
+        return _check(
+            "backup_recent", "Backup cifrato", "warn",
+            "Nessun backup: cronologia clienti e preventivi senza copia cifrata.",
+            "bash scripts/backup-daily.sh (o bash scripts/install.sh --with-timer per il giornaliero).",
+        )
+    newest = archives[0]
+    hours = max(0.0, (time.time() - newest.stat().st_mtime) / 3600)
+    size = newest.stat().st_size / (1024 * 1024)
+    if hours > 48:
+        return _check(
+            "backup_recent", "Backup cifrato", "warn",
+            f"Ultimo backup {newest.name}: {hours:.0f} ore fa ({size:.1f} MB).",
+            "Controlla il timer: systemctl --user status openclaw-backup.timer",
+        )
+    return _check(
+        "backup_recent", "Backup cifrato", "ok",
+        f"{newest.name}: {hours:.1f} ore fa ({size:.1f} MB)",
+    )
+
+
 def _read(path: Path) -> str:
     try:
         return path.read_text(encoding="utf-8")
@@ -605,6 +636,8 @@ def run_checks(
             f"quote_pdf non funziona: {str(exc)[:160]}",
             "git pull && bash scripts/install.sh",
         ))
+
+    checks.append(_check_backup(base))
 
     quotes_dir = base / "quotes"
     if quotes_dir.is_dir():
@@ -1128,7 +1161,7 @@ def self_test() -> None:
     source_root = Path(_approval_mcp.__file__).parent
     for name in (
         "approval_mcp.py", "approval_store.py", "quote_pdf.py", "email_template.py", "config.py",
-        "live.py", "lead_intel.py", "memory.py", "cache.py",
+        "live.py", "lead_intel.py", "memory.py", "cache.py", "prompt_firewall.py",
     ):
         (base / name).write_text((source_root / name).read_text(encoding="utf-8"), encoding="utf-8")
     (base / "dashboard.html").write_text('data-tab="quotes" id="quotesBody" data-tab="contacts"', encoding="utf-8")
