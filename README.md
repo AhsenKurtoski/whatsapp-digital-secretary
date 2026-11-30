@@ -137,6 +137,15 @@ explicit approval.
 - **Business-only scope** — questions about the owner's private life, his social
   profiles, other people or unrelated tasks get one neutral line ("non sono abilitato
   a rispondere su questo") and the conversation returns to the business.
+- **Ban-safe outbound** — the project never writes to a number that has not
+  contacted you: only the owner and existing contacts are reachable, so a typo in
+  `owner_number` cannot turn into a cold message. It also enforces a minimum gap
+  between messages to the same number, 6 messages/minute and 20/hour per number,
+  blocks identical text for 45 seconds and keeps proactive reminders inside
+  08:00–21:00. A failed send goes into a retry queue that the watchdog drains
+  (max 5 attempts, never older than an hour). Limits live in `outbound_safety` in
+  `config.json`; `docs/WHATSAPP_BAN.md` says what these controls do and do not
+  guarantee.
 - **Burst-safe** — WhatsApp debounce and `collect` queueing coalesce rapid messages,
   then the guard plugin drops identical inbound copies while the first is pending
   (up to 120 seconds, covering a slow gateway queue) and for 15 seconds after it has
@@ -378,6 +387,7 @@ All business data lives in `~/.config/digital-secretary/config.json`. Start from
 | `quote_prefix` | Prefix for quote numbers (default `PREV`) |
 | `vat_rate` | Default VAT percentage, e.g. `22` |
 | `rate_limit` | Anti-abuse limits: `login_max_fails`, `login_window_seconds`, `action_seconds`, `send_seconds` (out-of-range values are clamped) |
+| `outbound_safety` | Ban-risk limits: `min_gap_seconds`, `max_per_minute`, `max_per_hour_per_number`, `duplicate_window_seconds`, `quiet_hours` (clamped; proactive messages only for quiet hours) |
 | `quote_valid_days` | Quote validity in days (default `30`) |
 | `payment_terms` | Payment terms printed on every quote |
 | `reminder_min_age_minutes` | How long an approval may wait before a reminder |

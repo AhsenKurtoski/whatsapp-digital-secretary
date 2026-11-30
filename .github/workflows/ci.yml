@@ -66,6 +66,8 @@ jobs:
           python gateway_policy.py --self-test
           python doctor.py --self-test
           python remote_access.py --self-test
+          python outbound_safety.py --self-test
+          python outbound_queue.py --self-test
 
       - name: Test signed bridge client
         run: python google-bridge/test_bridge.py

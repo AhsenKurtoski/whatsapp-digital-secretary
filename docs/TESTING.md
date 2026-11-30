@@ -14,6 +14,8 @@ python3 -m unittest discover -s tests -p 'test_openclaw_compat.py' -v
 python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
 python3 scripts/version_check.py    # pyproject, healthcheck.VERSION, CHANGELOG e README d'accordo
+python3 outbound_safety.py --self-test   # anti-ban: nessun numero a freddo, raffiche, notturni
+python3 outbound_queue.py --self-test    # coda dei messaggi non consegnati
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
@@ -36,7 +38,9 @@ compile check is silent, Code.gs prints
 `Code.gs handlers: OK`, the guard test prints `secretary guard: OK`, and every
 self-test prints `SELF-TEST OK` with exit code 0. **The number of tests is deliberately
 not written here**: it changed between 158, 414 and 426 and aged every time. The
-commands above are the source of truth. `scripts/version_check.py` prints
+commands above are the source of truth. `outbound_safety.py` e `outbound_queue.py`
+verificano le difese anti-ban e la coda dei retry con dati temporanei, senza toccare
+WhatsApp. `scripts/version_check.py` prints
 `VERSION CHECK OK: tutte le fonti dicono 1.4.0`: se una delle cinque fonti è rimasta
 indietro (compresa la riga Version/Versione di `README.md` o `README.it.md`) lo dice
 per nome, con il valore letto. CI runs the same commands on

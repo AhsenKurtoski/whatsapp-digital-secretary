@@ -24,6 +24,8 @@ import time
 from datetime import datetime
 
 import config
+import outbound_queue
+import outbound_safety
 
 MAX_TEXT = 400
 MAX_EVENTS = 400
@@ -346,6 +348,12 @@ def send_whatsapp(text: str, target: str | None = None, dry: bool = False) -> bo
     if not target:
         print("owner_number non configurato: riepilogo non inviato.", file=sys.stderr)
         return False
+    # Riepilogo chiesto dal titolare: nessuna fascia di silenzio (lui decide
+    # quando), ma gli stessi limiti di ritmo per non trasformarlo in una raffica.
+    verdict = outbound_safety.check(target, text, kind="manual", cfg=cfg)
+    if not verdict["allowed"]:
+        print(f"riepilogo non inviato: {verdict['reason']}", file=sys.stderr)
+        return False
     cmd = [
         config.node_bin(), config.openclaw_cli(), "message", "send",
         "--channel", "whatsapp", "--target", target,
@@ -355,16 +363,21 @@ def send_whatsapp(text: str, target: str | None = None, dry: bool = False) -> bo
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     except Exception as exc:
         print(f"invio non riuscito: {exc}", file=sys.stderr)
+        outbound_queue.enqueue(target, text, str(exc))
         return False
     if result.returncode != 0:
-        print((result.stderr or result.stdout or "")[-300:], file=sys.stderr)
+        error = (result.stderr or result.stdout or "")[-300:]
+        print(error, file=sys.stderr)
+        outbound_queue.enqueue(target, text, error)
         return False
     try:
         payload = json.loads(result.stdout[result.stdout.find("{"):])
         if payload.get("ok") is False:
+            outbound_queue.enqueue(target, text, "invio non riuscito")
             return False
     except Exception:
         pass
+    outbound_safety.record(target, text)
     return True
 
 
