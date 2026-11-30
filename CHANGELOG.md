@@ -21,13 +21,16 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- **Test counts in the documentation**: `docs/TESTING.md` and `AGENTS.md` still said
-  414 unit tests while the suite runs 426, the seven `tests/test_version_check.py`
-  cases included; both now say 426. The other numbers scattered in the docs were
-  re-checked rather than assumed: `bash scripts/coverage.sh` still measures **87 %**
-  against the documented 86 % gate, so the READMEs, `AGENTS.md` and `docs/AUDIT.md`
-  were already correct. Older counts in `CHANGELOG.md` and `docs/releases/` are
-  history and were left untouched.
+- **The test count can no longer age**: `docs/TESTING.md` and `AGENTS.md` no longer
+  state how many tests the suite runs. The number drifted twice (158, then 414, then
+  426) and every copy needed a manual edit, so the commands themselves are the
+  reference and both documents now say that explicitly. Removing the number was chosen
+  over a CI gate that would run discovery again just to compare a figure nobody needs
+  to read. The other numbers scattered in the docs were re-measured rather than
+  assumed: `bash scripts/coverage.sh` still reports **87 %** against the documented
+  86 % gate, so the READMEs, `AGENTS.md` and `docs/AUDIT.md` were already correct.
+  Counts in the historical CHANGELOG sections and `docs/releases/` are history and were
+  left untouched.
 
 ## [1.4.0] - 2026-11-28
 
