@@ -8,6 +8,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Prompt-injection detector with a CI corpus** (`prompt_firewall.py`): every inbound
+  message is scored for the formulas of an attack (ignore the instructions, show the
+  prompt, change role, run a command, ask for API keys or environment variables, hidden
+  text, encoded payloads). Three points block it, `live.brief()` then passes an explicit
+  refusal instruction to the model and marks the event `suspicious`. The corpus of 15
+  attacks and 20 legitimate business messages runs in CI, so a detector that starts
+  refusing real customers fails the build; `SECURITY.md` states that the persona is
+  still the primary defence.
+- **Webhook anti-replay** (`webhooks.py`, [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md)):
+  deliveries are signed over `<timestamp>.<body>` and carry `X-Gina-Timestamp`;
+  `verify()` rejects a replay outside the 5-minute window (`stale`), a tampered body
+  (`invalid`) and a missing signature. The old body-only signature is accepted during
+  the 30-day transition and can be refused with `allow_legacy=False`. The self-test now
+  asserts a real replay is rejected.
 - **Ban-risk controls on every outbound message** (`outbound_safety.py`, `config.json`
   → `outbound_safety`): the project refuses to write to a number that never wrote (only
   the owner and contacts with a conversation are reachable, so a typo in `owner_number`

@@ -83,6 +83,7 @@ explicit approval.
 | [`docs/DISASTER_RECOVERY.md`](docs/DISASTER_RECOVERY.md) | Encrypted backups, verified restore, quarterly drill |
 | [`docs/GDPR.md`](docs/GDPR.md) | Roles, retention, data subject rights, breach steps |
 | [`docs/MEMORY.md`](docs/MEMORY.md) | Per-customer memory: facts, search, encryption, erasure |
+| [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md) | Signed webhooks: timestamp, verification snippets (Python/Node) and the anti-replay window |
 | [`docs/PLUGINS.md`](docs/PLUGINS.md) | Guard plugin hooks and how to test a plugin |
 | [`docs/WSL.md`](docs/WSL.md) | Installing on Windows with WSL2, step by step, plus a status check |
 | [`docs/ALWAYS_ON.md`](docs/ALWAYS_ON.md) | Keeping the secretary online 24/7 on free hardware |

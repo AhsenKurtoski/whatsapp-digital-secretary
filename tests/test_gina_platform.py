@@ -380,7 +380,11 @@ class WebhooksTests(TempBase):
 
             def do_POST(self):
                 length = int(self.headers.get("Content-Length") or 0)
-                received.append((self.rfile.read(length), self.headers.get("X-Gina-Signature")))
+                received.append((
+                    self.rfile.read(length),
+                    self.headers.get("X-Gina-Signature"),
+                    self.headers.get("X-Gina-Timestamp"),
+                ))
                 self.send_response(200)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
@@ -392,10 +396,9 @@ class WebhooksTests(TempBase):
             webhooks.add_endpoint(url, ["lead.created"], secret="s3cret", base=self.base)
             self.assertTrue(webhooks.emit("lead.created", {"score": 80}, base=self.base)["ok"])
             self.assertEqual(len(received), 1)
-            import hashlib
-            import hmac
-            expected = "sha256=" + hmac.new(b"s3cret", received[0][0], hashlib.sha256).hexdigest()
-            self.assertEqual(received[0][1], expected)
+            body, signed, stamp = received[0]
+            self.assertEqual(signed, webhooks.signature("s3cret", int(stamp), body))
+            self.assertTrue(webhooks.verify(body, signed, stamp, "s3cret")["ok"])
             webhooks.emit("quote.created", {}, base=self.base)
             self.assertEqual(len(received), 1)
             self.assertTrue(webhooks.deliveries(5, self.base))

@@ -96,6 +96,7 @@ python3 doctor.py --self-test
 python3 remote_access.py --self-test
 python3 outbound_safety.py --self-test
 python3 outbound_queue.py --self-test
+python3 prompt_firewall.py --self-test
 python3 ~/.openclaw/secretary/doctor.py --offline
 python3 ~/.openclaw/secretary/healthcheck.py --json
 ```

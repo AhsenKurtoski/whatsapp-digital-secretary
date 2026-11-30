@@ -71,6 +71,7 @@ REQUIRED_FILES = [
     "live.py",
     "outbound_safety.py",
     "outbound_queue.py",
+    "prompt_firewall.py",
     "i18n.json",
 ]
 DASHBOARD_MARKERS = ['data-tab="quotes"', 'id="quotesBody"', 'data-tab="contacts"']
