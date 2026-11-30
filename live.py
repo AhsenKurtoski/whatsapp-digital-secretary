@@ -160,14 +160,21 @@ def guidance(result: dict) -> list[str]:
     return []
 
 
-def brief(question: str, phone: str = "", name: str = "", base: Path | None = None) -> dict:
-    """Contesto completo per la risposta live: intento, lingua, memoria e cache."""
+def brief(question: str, phone: str = "", name: str = "", base: Path | None = None,
+          source: str = "chat") -> dict:
+    """Contesto completo per la risposta live: intento, lingua, memoria e cache.
+
+    `source` dichiara da dove viene il testo: `chat` per il messaggio del
+    cliente, `document`/`email`/`calendar`/`web` quando il testo è stato letto
+    dentro un allegato o un inoltro. Le fonti non chat sono contenuto non fidato
+    e `prompt_firewall` applica una soglia più bassa (iniezione indiretta).
+    """
     question = str(question or "")[:MAX_QUESTION]
     result = lead_intel.classify(question)
     # Livello deterministico contro la prompt injection: se il messaggio chiede
     # istruzioni, segreti o cambio di ruolo, il modello riceve una istruzione
     # esplicita di rifiuto (la persona resta la difesa principale).
-    security = prompt_firewall.scan(question)
+    security = prompt_firewall.scan(question, source=source)
     language = str(result.get("language") or "it")
     answer, source = faq_answer(question, language)
     if not answer and is_generic("x", question) and str(result.get("intent")) not in PERSONAL_INTENTS:
@@ -191,11 +198,13 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
         "language": language,
         "suspicious": bool(result.get("suspicious")) or security["blocked"],
         "signals": (result.get("signals") or [])
-        + (["prompt_injection"] if security["blocked"] else []),
+        + (["prompt_injection"] if security["blocked"] else [])
+        + (["untrusted_source"] if security["source"] in prompt_firewall.UNTRUSTED_SOURCES else []),
         "security": security,
         "client_name": known_name,
         "context": context,
-        "guidance": ([prompt_firewall.guidance()] if security["blocked"] else []) + guidance(result),
+        "guidance": ([prompt_firewall.guidance(security["source"])] if security["blocked"] else [])
+        + guidance(result),
     }
 
 
@@ -299,6 +308,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Pipeline live della segreteria")
     parser.add_argument("--brief", metavar="TESTO", help="contesto per un messaggio")
     parser.add_argument("--phone", default="")
+    parser.add_argument("--source", default="chat",
+                        help="chat (default), document, email, calendar, web")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -307,7 +318,7 @@ def main() -> int:
     if not args.brief:
         parser.print_help()
         return 2
-    data = brief(args.brief, args.phone)
+    data = brief(args.brief, args.phone, source=args.source)
     if args.json:
         print(json.dumps(data, ensure_ascii=False, indent=2))
     else:

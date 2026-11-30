@@ -26,6 +26,7 @@ import config
 import memory
 
 SOURCE_FILES = ("leads.jsonl", "lead_audit.jsonl", "approvals.jsonl", "alerts.jsonl")
+OUTBOUND_QUEUE = "outbound_queue.json"
 RETENTION_DAYS = 180
 
 
@@ -64,6 +65,24 @@ def _write(path: Path, rows: list[dict]) -> None:
     os.replace(tmp, path)
 
 
+def _queue(folder: Path) -> list[dict]:
+    """Messaggi in coda (invii falliti), senza fidarsi della struttura del file."""
+    try:
+        data = json.loads((folder / OUTBOUND_QUEUE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return [item for item in (items or []) if isinstance(item, dict)]
+
+
+def _write_queue(folder: Path, items: list[dict]) -> None:
+    path = folder / OUTBOUND_QUEUE
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps({"items": items}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
 def _matches(row: dict, phone: str, keys=("phone", "client_phone", "sender", "from", "to")) -> bool:
     target = _digits(phone)
     if not target:
@@ -86,9 +105,11 @@ def inventory(base: Path | None = None) -> dict:
         "base": str(folder),
         "memory_profiles": len(profiles),
         "quote_pdfs": len(list(quotes.glob("*.pdf"))) if quotes.exists() else 0,
+        "outbound_queue": len(_queue(folder)),
         "files": {
-            name: (folder / name).exists() for name in SOURCE_FILES
+            name: (folder / name).exists() for name in (*SOURCE_FILES, OUTBOUND_QUEUE)
         },
+        "rows": {name: len(_rows(folder / name)) for name in SOURCE_FILES},
         "where": {
             "whatsapp": "~/.openclaw/agents (SQLite OpenClaw, sul computer del titolare)",
             "memory": "~/.openclaw/secretary/memory (JSON per contatto)",
@@ -114,20 +135,35 @@ def export_contact(phone: str, base: Path | None = None) -> dict:
 
 
 def delete_contact(phone: str, base: Path | None = None) -> dict:
-    """Elimina memoria, lead, audit e richieste del contatto, con i suoi PDF."""
+    """Elimina memoria, lead, audit, alert, coda invii e richieste del contatto,
+    insieme ai suoi PDF.
+
+    Un diritto all'oblio che lascia indietro una coda di messaggi falliti o un
+    alert non è un diritto all'oblio: la cancellazione copre ogni archivio che
+    contiene il numero o il testo del cliente, e i conteggi dicono cosa è stato
+    toccato (anche quando è zero).
+    """
     folder = _base(base)
-    counts = {"memory": 0, "leads": 0, "audit": 0, "approvals": 0, "pdf": 0}
+    counts = {"memory": 0, "leads": 0, "audit": 0, "alerts": 0, "queue": 0,
+              "approvals": 0, "pdf": 0}
 
     if memory.forget(phone, folder):
         counts["memory"] = 1
 
-    for name, key in (("leads.jsonl", "leads"), ("lead_audit.jsonl", "audit")):
+    for name, key in (("leads.jsonl", "leads"), ("lead_audit.jsonl", "audit"),
+                      ("alerts.jsonl", "alerts")):
         path = folder / name
         rows = _rows(path)
         kept = [row for row in rows if not _matches(row, phone)]
         if len(kept) != len(rows):
             counts[key] = len(rows) - len(kept)
             _write(path, kept)
+
+    items = _queue(folder)
+    kept_items = [item for item in items if not _matches(item, phone, keys=("target",))]
+    if len(kept_items) != len(items):
+        counts["queue"] = len(items) - len(kept_items)
+        _write_queue(folder, kept_items)
 
     path = folder / "approvals.jsonl"
     rows = _rows(path)
@@ -159,7 +195,8 @@ def retention(days: int = RETENTION_DAYS, apply_changes: bool = False,
     folder = _base(base)
     cutoff = datetime.now(config.resolve_timezone()) - timedelta(days=max(1, int(days)))
     result = {"days": int(days), "cutoff": cutoff.isoformat(timespec="seconds"),
-              "memory": 0, "audit": 0, "approvals": 0, "applied": bool(apply_changes)}
+              "memory": 0, "leads": 0, "audit": 0, "alerts": 0, "queue": 0,
+              "approvals": 0, "applied": bool(apply_changes)}
 
     memory_dir = folder / "memory" / "contacts"
     for path in (memory_dir.glob("*.json") if memory_dir.exists() else []):
@@ -178,7 +215,10 @@ def retention(days: int = RETENTION_DAYS, apply_changes: bool = False,
                 except OSError:
                     pass
 
-    for name, key in (("lead_audit.jsonl", "audit"), ("approvals.jsonl", "approvals")):
+    # Anche i lead e gli alert seguono la retention: prima restavano per sempre
+    # perché la regola guardava solo memoria, audit e approvazioni.
+    for name, key in (("leads.jsonl", "leads"), ("lead_audit.jsonl", "audit"),
+                      ("alerts.jsonl", "alerts"), ("approvals.jsonl", "approvals")):
         path = folder / name
         rows = _rows(path)
         old = []
@@ -199,6 +239,16 @@ def retention(days: int = RETENTION_DAYS, apply_changes: bool = False,
         result[key] = len(old)
         if apply_changes and old:
             _write(path, kept)
+
+    # Coda degli invii falliti: `created_ts` è un epoch, quindi si confronta
+    # direttamente con il cutoff invece di interpretare stringhe.
+    items = _queue(folder)
+    limit = cutoff.timestamp()
+    old_items = [item for item in items if float(item.get("created_ts") or 0) and float(item["created_ts"]) < limit]
+    result["queue"] = len(old_items)
+    if apply_changes and old_items:
+        kept_items = [item for item in items if item not in old_items]
+        _write_queue(folder, kept_items)
     return result
 
 
