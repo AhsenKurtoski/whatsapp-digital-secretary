@@ -143,8 +143,8 @@ SOURCES = (
 )
 
 
-def check(root: Path | None = None) -> dict:
-    """Ritorna ``{ok, version, versions, problems}`` sulle tre fonti."""
+def check(root: Path | None = None, tag: str = "") -> dict:
+    """Ritorna ``{ok, version, versions, problems}`` sulle fonti, e sul tag."""
     base = Path(root or ROOT)
     versions: dict[str, str | None] = {}
     problems: list[str] = []
@@ -162,11 +162,22 @@ def check(root: Path | None = None) -> dict:
                 problems.append(
                     f"{name} dice {version}, ma pyproject.toml dice {expected}"
                 )
+    # Il rilascio parte da un tag: se non coincide con le fonti, la release
+    # pubblicata racconta una versione diversa da quella installata.
+    if tag:
+        clean = tag.strip()
+        if clean.lower().startswith("v"):
+            clean = clean[1:]
+        if not SEMVER_RE.match(clean):
+            problems.append(f"tag {tag}: non è una versione X.Y.Z")
+        elif expected is not None and clean != expected:
+            problems.append(f"tag {tag}: dice {clean}, ma pyproject.toml dice {expected}")
     return {
         "ok": not problems,
         "version": expected,
         "versions": versions,
         "problems": problems,
+        "tag": tag,
     }
 
 
@@ -296,12 +307,13 @@ def main() -> int:
         description="Verifica pyproject.toml, healthcheck.VERSION e CHANGELOG"
     )
     parser.add_argument("--root", default=str(ROOT))
+    parser.add_argument("--tag", default="", help="tag di release da confrontare (es. v1.4.0)")
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         return self_test()
-    report = check(Path(args.root))
+    report = check(Path(args.root), tag=args.tag)
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:

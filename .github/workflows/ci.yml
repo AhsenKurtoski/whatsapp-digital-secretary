@@ -91,7 +91,7 @@ jobs:
           node-version: "22"
 
       - name: Test Code.gs handlers
-        run: node google-bridge/test_code_gs.js
+        run: node google-bridge/test_code_gs.cjs
 
       - name: Test inbound and outbound guard
         run: node plugins/secretary-guard/test_guard.js
@@ -144,6 +144,14 @@ jobs:
         run: |
           python scripts/version_check.py
           python scripts/version_check.py --self-test
+
+      # Una dipendenza copyleft forte cambierebbe le condizioni di distribuzione
+      # dell'intero prodotto: il controllo legge i metadati installati e fallisce
+      # anche su una licenza sconosciuta, che nessuno ha valutato.
+      - name: License check (dipendenze)
+        run: |
+          python scripts/license_check.py
+          python scripts/license_check.py --self-test
 
       - name: Coverage (soglia 86%)
         run: bash scripts/coverage.sh

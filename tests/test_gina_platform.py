@@ -518,6 +518,23 @@ class BackupCliTests(TempBase):
         self.assertEqual(len(backup.list_backups(state)), 1)
         self.assertIn("name", backup.list_backups(state)[0])
 
+    def test_rotation_ignores_the_latest_symlink(self):
+        # Regressione: `gina-latest.ginabk` contava come archivio nella
+        # rotazione, che con keep=1 cancellava il backup appena creato.
+        source = self.base / "source"
+        source.mkdir()
+        (source / "a.txt").write_text("dato", encoding="utf-8")
+        state = self.base / "state"
+        first = backup.create(state, paths=[source], keep=1)
+        latest = Path(first["path"]).parent / "gina-latest.ginabk"
+        latest.symlink_to(first["path"])
+        second = backup.create(state, paths=[source], keep=1)
+        self.assertTrue(Path(second["path"]).is_file())
+        self.assertEqual(second["rotated_out"], 1)
+        self.assertFalse(Path(first["path"]).exists())
+        self.assertEqual([row["name"] for row in backup.list_backups(state)],
+                         [Path(second["path"]).name])
+
 
 class WebhookEdgeTests(TempBase):
     def test_retry_then_success(self):

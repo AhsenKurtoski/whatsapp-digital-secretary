@@ -8,6 +8,21 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Daily encrypted backup, actually installable** (`scripts/backup-daily.sh`,
+  `scripts/systemd/openclaw-backup.{service.in,timer}`, `install.sh --with-timer`):
+  the disaster-recovery guide referenced a script and a timer that did not exist. The
+  script creates, verifies, refreshes `gina-latest.ginabk` and copies off-site when
+  configured; the timer is installed but only enabled on request (03:17 + jitter,
+  `Persistent=true`). `doctor.py` now reports a *Backup cifrato* check: no backup or
+  one older than 48 hours is a warning with the exact command to fix it. The log lives
+  outside `$SECRETARY_BASE` because inside it was archived and made verification fail.
+- **Release tag gate**: `release.yml` runs `version_check.py --tag "$GITHUB_REF_NAME"`,
+  so a tag that disagrees with `pyproject.toml`/`healthcheck.VERSION`/CHANGELOG/READMEs
+  fails before the GitHub release is created.
+- **Dependency license gate** (`scripts/license_check.py`): reads the installed metadata
+  of `requirements.txt` and any `package.json` dependencies and fails on strong copyleft
+  (GPL/AGPL/SSPL/Commons Clause/CC-BY-NC) or an unknown license; LGPL is flagged for
+  review. Runs in CI with its self-test.
 - **Prompt-injection detector with a CI corpus** (`prompt_firewall.py`): every inbound
   message is scored for the formulas of an attack (ignore the instructions, show the
   prompt, change role, run a command, ask for API keys or environment variables, hidden
@@ -67,6 +82,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
   86 % gate, so the READMEs, `AGENTS.md` and `docs/AUDIT.md` were already correct.
   Counts in the historical CHANGELOG sections and `docs/releases/` are history and were
   left untouched.
+- **Backup rotation deleted the new archive when `keep=1`**: the `gina-latest.ginabk`
+  symlink counted as an archive, so rotation kept the link and unlinked the backup just
+  created. Rotation and `list_backups()` now ignore symlinks, with a regression test.
+- **`google-bridge/test_code_gs.js` now runs as CommonJS everywhere**: renamed to
+  `.cjs`, because inside the repository it inherited `"type": "module"` from the parent
+  `package.json` and `node` refused the `require` calls outside CI.
 
 ## [1.4.0] - 2026-11-28
 

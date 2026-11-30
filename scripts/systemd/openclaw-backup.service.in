@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup cifrato Gina (segreteria digitale)
+Documentation=file://@HERE@/docs/DISASTER_RECOVERY.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@HERE@
+ExecStart=/usr/bin/env bash @HERE@/scripts/backup-daily.sh
+Nice=10
+IOSchedulingClass=idle
