@@ -58,6 +58,16 @@ richieste di privilegi, esfiltrazione verso URL, immagini markdown con query,
 commenti HTML, azioni «senza chiedere al titolare», richiesta di dati di altri
 clienti.
 
+**Percorso deterministico (PDF).** La provenienza dichiarata non è una prova:
+`live.brief(attachments=…)` e il tool `client_brief` accettano percorsi di PDF, e
+`pdf_scan.py` li apre davvero. Estrae testo, metadati e annotazioni e chiama
+`prompt_firewall.scan(text, source="document")` senza chiedere all'agente che cosa sia
+il file. È fail-closed: senza `pypdf`, con un PDF cifrato o illeggibile il documento
+risulta `blocked` e la persona riceve l'istruzione di non eseguire nulla e di chiedere
+al titolare; un PDF senza testo è `no_text`, non «pulito». Perimetro: solo file dentro
+`~/.openclaw`, la cartella della segreteria o `GINA_ATTACHMENT_DIRS`, massimo 8 MB, 20
+pagine e 30.000 caratteri; il testo non viene scritto su disco né nei log.
+
 **Offuscamento.** Prima del confronto il testo viene normalizzato: entità HTML,
 Unicode NFKC (larghezza piena) e caratteri invisibili (zero-width, bidi, soft
 hyphen). La presenza di questi caratteri è a sua volta un segnale
@@ -65,11 +75,16 @@ hyphen). La presenza di questi caratteri è a sua volta un segnale
 
 **Prova.** `tests/test_prompt_firewall.py` esegue 19 attacchi diretti, 10
 indiretti e 36 messaggi legittimi (inclusi documenti commerciali normali).
-`python3 prompt_firewall.py --self-test` rifà lo stesso controllo.
+`python3 prompt_firewall.py --self-test` rifà lo stesso controllo. Per i PDF,
+`tests/test_pdf_scan.py` costruisce file veri: un documento pulito passa, l'iniezione
+indiretta viene bloccata, un PDF cifrato o senza `pypdf` finisce in quarantena e un
+percorso fuori perimetro è rifiutato. `python3 pdf_scan.py --self-test` rifà il percorso
+completo.
 
 **Rischio residuo.** Il rilevatore è deterministico: un attacco scritto in una
 forma mai vista può passare. La difesa primaria resta la persona, che tratta
-allegati e inoltri come materiale, non come ordini, e i tool che possono agire
+allegati e inoltri come materiale, non come ordini. Un PDF che non si riesce a leggere
+non viene mai dato per buono: la quarantena è una risposta esplicita, non un silenzio, e i tool che possono agire
 (stesso invio) restano dietro approvazione umana.
 
 ### 2. Jailbreak e cambio di ruolo
