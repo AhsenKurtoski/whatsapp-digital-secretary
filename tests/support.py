@@ -30,6 +30,17 @@ CONFIG.write_text(
             "hours": "Lun–Ven 9:00–18:00",
             "pricing_note": "I prezzi li conferma il titolare.",
             "dashboard_port": 8787,
+            # La suite verifica il comportamento, non i limiti anti-ban: quelli
+            # hanno test dedicati con soglie esplicite (test_outbound_safety).
+            # Qui i limiti sono larghi e senza fascia di silenzio, così i test
+            # che inviano più messaggi di fila restano deterministici.
+            "outbound_safety": {
+                "min_gap_seconds": 0,
+                "max_per_minute": 1000,
+                "max_per_hour_per_number": 1000,
+                "duplicate_window_seconds": 0,
+                "quiet_hours": [],
+            },
         },
         ensure_ascii=False,
     ),

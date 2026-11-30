@@ -8,6 +8,28 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Ban-risk controls on every outbound message** (`outbound_safety.py`, `config.json`
+  → `outbound_safety`): the project refuses to write to a number that never wrote (only
+  the owner and contacts with a conversation are reachable, so a typo in `owner_number`
+  cannot become a cold message), enforces a minimum gap between messages to the same
+  number, a per-minute and per-hour cap, blocks identical text, and keeps proactive
+  reminders inside 08:00–21:00 while a customer who writes always gets an answer. Bad
+  values are clamped, the state file is `0600`, and the dashboard answers 429 with the
+  reason. `docs/WHATSAPP_BAN.md` states plainly what these controls do and do not
+  guarantee.
+- **Failed sends are retried instead of lost** (`outbound_queue.py`): a send that fails
+  while OpenClaw or WhatsApp is reconnecting is queued in a `0600` file and retried by
+  the watchdog every two minutes, at most five times and never older than an hour (a
+  stale backlog is dropped, not delivered in a burst); `conversations.py --flush-queue`
+  and `outbound_queue.py --flush` do it by hand. The send path was split into one
+  `deliver()` used by both.
+- **Outbound pacing in the guard plugin**: Gina's own replies are cancelled when they
+  would be a burst — 1.2 s between messages to the same chat, 8 per minute, 30 per hour
+  — counted only on `message_sent`, so a retry after a failure still passes.
+- **`doctor.py` checks outbound safety**: a new *Invii WhatsApp (anti-ban)* check shows
+  the active limits and warns when ten or more messages are stuck in the retry queue;
+  the installer copies the two new modules.
+
 - **Version consistency gate** (`scripts/version_check.py`, CI): `pyproject.toml`,
   `healthcheck.VERSION`, the first released CHANGELOG section and the
   Version/Versione row of `README.md` and `README.it.md` must report the same `X.Y.Z`,

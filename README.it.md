@@ -133,6 +133,15 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
 - **Solo argomenti dell'attività** — domande sulla vita privata del titolare, sui suoi
   social, su altre persone o compiti generici ricevono una sola riga neutra ("non sono
   abilitato a rispondere su questo") e la conversazione torna ai servizi.
+- **Invii a prova di ban** — il progetto non scrive mai a un numero che non ti ha
+  contattato: sono raggiungibili solo il titolare e i contatti con una conversazione,
+  quindi un refuso in `owner_number` non diventa un messaggio a freddo. Impone anche
+  un intervallo minimo tra due messaggi allo stesso numero, 6 messaggi al minuto e 20
+  all'ora per numero, blocca il testo identico per 45 secondi e tiene i promemoria
+  proattivi dentro la fascia 08:00–21:00. Un invio fallito finisce in una coda che il
+  watchdog svuota (max 5 tentativi, mai più vecchio di un'ora). I limiti stanno in
+  `outbound_safety` dentro `config.json`; `docs/WHATSAPP_BAN.md` dice cosa queste
+  difese garantiscono e cosa no.
 - **A prova di raffica** — il debounce e la coda `collect` di WhatsApp uniscono i
   messaggi rapidi, poi il plugin scarta le copie identiche in ingresso mentre la prima
   è in coda o in risposta (fino a 120 secondi, per coprire una coda lenta) e per 15
@@ -374,6 +383,7 @@ Tutti i dati dell'attività vivono in `~/.config/digital-secretary/config.json`.
 | `quote_prefix` | Prefisso dei numeri preventivo (default `PREV`) |
 | `vat_rate` | IVA percentuale predefinita, es. `22` |
 | `rate_limit` | Limiti anti-abuso: `login_max_fails`, `login_window_seconds`, `action_seconds`, `send_seconds` (valori fuori scala vengono limitati dal sistema) |
+| `outbound_safety` | Limiti anti-ban: `min_gap_seconds`, `max_per_minute`, `max_per_hour_per_number`, `duplicate_window_seconds`, `quiet_hours` (valori riportati nei limiti sicuri; la fascia di silenzio vale solo per i messaggi proattivi) |
 | `quote_valid_days` | Validità del preventivo in giorni (default `30`) |
 | `payment_terms` | Condizioni di pagamento stampate sul preventivo |
 | `reminder_min_age_minutes` | Attesa prima del promemoria su un'approvazione |

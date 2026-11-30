@@ -54,6 +54,15 @@ DEFAULTS: dict[str, object] = {
     # Promemoria al titolare
     "reminder_cooldown_hours": 12,
     "reminder_min_age_minutes": 30,
+    # Anti-ban: limiti applicati a ogni invio deciso dal progetto
+    # (risposta operatore, promemoria, riepiloghi). Vedi `outbound_safety.py`.
+    "outbound_safety": {
+        "min_gap_seconds": 3,
+        "max_per_minute": 6,
+        "max_per_hour_per_number": 20,
+        "duplicate_window_seconds": 45,
+        "quiet_hours": ["21:00", "08:00"],
+    },
 }
 
 _ENV_KEYS = {

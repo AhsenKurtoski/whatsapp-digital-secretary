@@ -234,6 +234,21 @@ def check(dry: bool = False) -> dict:
                 start(UNITS[key])
                 result["actions"].append(key + "-start")
 
+    # Messaggi WhatsApp non consegnati: un retry per giro, senza mai bloccare
+    # i controlli dei servizi se OpenClaw o la configurazione non sono pronti.
+    if not dry:
+        try:
+            import conversations as _conversations
+            import outbound_queue
+
+            flushed = outbound_queue.flush(_conversations.deliver)
+            if flushed["sent"] or flushed["dropped"] or flushed["pending"]:
+                result["actions"].append(
+                    "queue-retry sent={sent} dropped={dropped} pending={pending}".format(**flushed)
+                )
+        except Exception as exc:
+            log(f"queue retry skipped: {exc}")
+
     state["last_check"] = result["ts"]
     state["last_result"] = {
         "gateway": result["gateway_health"],

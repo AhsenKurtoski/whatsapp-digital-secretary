@@ -2348,6 +2348,10 @@ class Handler(BaseHTTPRequestHandler):
             # Il testo del messaggio non finisce nei log: solo numero ed esito.
             self._audit("chat.send", phone, bool(result.get("ok")))
             log(f"chat.send {phone}: {'ok' if result.get('ok') else 'failed'}")
+            if result.get("blocked"):
+                # Limite anti-ban: non è un guasto del server, è un "aspetta".
+                self._json(result, 429)
+                return
             self._json(result, 200 if result.get("ok") else 502)
             return
         if path == "/api/users":

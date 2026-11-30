@@ -9,11 +9,18 @@ const OUTBOUND_DUPLICATE_WINDOW_MS = 45_000;
 // that the user can deliberately send the same text again.
 const INBOUND_PENDING_WINDOW_MS = 120_000;
 const INBOUND_ANSWERED_WINDOW_MS = 15_000;
+// Outbound pacing: WhatsApp reads a burst of messages as spam. One reply per
+// turn is normal, so these limits only stop a runaway loop; a failed send is
+// not counted, otherwise a retry would be cancelled as "too soon".
+const OUTBOUND_MIN_GAP_MS = 1_200;
+const OUTBOUND_MAX_PER_MINUTE = 8;
+const OUTBOUND_MAX_PER_HOUR = 30;
 const MAX_OUTBOUND_TRACKED = 200;
 const MAX_INBOUND_TRACKED = 500;
 
 const recentReplies = new Map();
 const recentInbound = new Map();
+const recentSends = new Map();
 
 export function normalize(text) {
   return String(text || "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -142,13 +149,56 @@ export function markInboundAnswered(scope, now = Date.now()) {
   return 1;
 }
 
+function sendStamps(to, now) {
+  const recipient = String(to || "").trim().toLowerCase();
+  if (!recipient) return null;
+  const stamps = (recentSends.get(recipient) || []).filter((ts) => now - ts < 3_600_000);
+  return { recipient, stamps };
+}
+
+/**
+ * Decide whether this outbound message would be part of a burst.
+ * Returns { throttled, reason } and never throws: a guard that breaks the
+ * plugin would stop every reply.
+ */
+export function shouldThrottleOutbound(to, now = Date.now()) {
+  const state = sendStamps(to, now);
+  if (!state) return { throttled: false, reason: "" };
+  const { stamps } = state;
+  const last = stamps[stamps.length - 1];
+  if (last !== undefined && now - last < OUTBOUND_MIN_GAP_MS) {
+    return { throttled: true, reason: "gap" };
+  }
+  if (stamps.filter((ts) => now - ts < 60_000).length >= OUTBOUND_MAX_PER_MINUTE) {
+    return { throttled: true, reason: "minute" };
+  }
+  if (stamps.length >= OUTBOUND_MAX_PER_HOUR) {
+    return { throttled: true, reason: "hour" };
+  }
+  return { throttled: false, reason: "" };
+}
+
+/** Record a delivered message so the next burst check sees it. */
+export function recordOutbound(to, now = Date.now()) {
+  const state = sendStamps(to, now);
+  if (!state) return 0;
+  state.stamps.push(now);
+  recentSends.set(state.recipient, state.stamps);
+  trimOldest(recentSends, MAX_OUTBOUND_TRACKED, (value) => value[value.length - 1] || 0);
+  return state.stamps.length;
+}
+
 export function resetGuardState() {
   recentReplies.clear();
   recentInbound.clear();
+  recentSends.clear();
 }
 
 export const GUARD_LIMITS = Object.freeze({
   outboundWindowMs: OUTBOUND_DUPLICATE_WINDOW_MS,
+  outboundMinGapMs: OUTBOUND_MIN_GAP_MS,
+  outboundMaxPerMinute: OUTBOUND_MAX_PER_MINUTE,
+  outboundMaxPerHour: OUTBOUND_MAX_PER_HOUR,
   inboundPendingWindowMs: INBOUND_PENDING_WINDOW_MS,
   inboundAnsweredWindowMs: INBOUND_ANSWERED_WINDOW_MS,
   maxOutboundTracked: MAX_OUTBOUND_TRACKED,
