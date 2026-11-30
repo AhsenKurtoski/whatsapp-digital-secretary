@@ -48,8 +48,9 @@ healthy, not able to send without the owner's approval.
 
 `.github/workflows/ci.yml` esegue la suite su Python **3.11–3.14**, i self-test, il
 bridge firmato, ruff/mypy/bandit/`pip-audit`/coverage (soglia 86%), la sintassi
-degli script e `scripts/version_check.py`: `pyproject.toml`, `healthcheck.VERSION`
-e la prima sezione rilasciata del CHANGELOG devono dire la stessa versione. Ogni **lunedì alle 06:00 UTC** parte una run schedulata con solo
+degli script e `scripts/version_check.py`: `pyproject.toml`, `healthcheck.VERSION`,
+la prima sezione rilasciata del CHANGELOG e la riga Version/Versione di
+`README.md` e `README.it.md` devono dire la stessa versione. Ogni **lunedì alle 06:00 UTC** parte una run schedulata con solo
 `quality` e `security`: serve a vedere una CVE nuova di `cryptography` (l'unica
 dipendenza runtime, con intervallo `>=42,<51`) senza aspettare un push.
 
@@ -162,7 +163,7 @@ quote/email from the dashboard, plus one Calendar request. Record the date and r
 | `healthcheck.py` | Live Google, bridge, gateway and queue health |
 | `doctor.py` | Installation diagnosis and safe repairs |
 | `link_check.py` | Relative links in documentation and pages; runs in `verify.sh` and CI |
-| `scripts/version_check.py` | `pyproject.toml`, `healthcheck.VERSION` and the latest released CHANGELOG section must agree; runs in `verify.sh` and CI |
+| `scripts/version_check.py` | `pyproject.toml`, `healthcheck.VERSION`, the latest released CHANGELOG section and the Version/Versione row of both READMEs must agree; runs in `verify.sh` and CI |
 | `scripts/wsl_status.py` | Windows/WSL2 status: distros, repo folder, install, gateway, tools and the next command (`docs/WSL.md`) |
 | `docs/TESTING.md` | Manual WhatsApp/dashboard/Google checklist |
 | `docs/AUDIT.md` | Verified status of every requested feature, security control and remaining real-machine test |

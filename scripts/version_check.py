@@ -9,7 +9,10 @@ script legge le tre fonti e fallisce se non coincidono:
   * `version` in `[project]` di `pyproject.toml` (via `tomllib`);
   * `VERSION` in `healthcheck.py` (via `ast`, senza eseguire il modulo);
   * la prima sezione rilasciata di `CHANGELOG.md` (`## [X.Y.Z]`), saltando
-    `## [Unreleased]` perché è lavoro non ancora pubblicato.
+    `## [Unreleased]` perché è lavoro non ancora pubblicato;
+  * la riga **Version** di `README.md` e **Versione** di `README.it.md`: è la
+    prima cosa che un utente legge dopo `git pull`, quindi un numero vecchio
+    lì manda fuori strada quanto quello in `healthcheck.py`.
 
 Le versioni devono essere nella forma `X.Y.Z`: una `1.4` non è una versione
 che il workflow di release accetta, e va scoperta prima del tag, non dopo.
@@ -31,6 +34,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+$")
+# La riga della tabella "Project status": `| **Version** | [v1.4.0](CHANGELOG.md) …`.
+README_ROW_RE = re.compile(r"^\|\s*\*\*(?:version|versione)\*\*\s*\|(.*)$", re.I)
+SEMVER_TOKEN_RE = re.compile(r"\d+\.\d+\.\d+")
 
 
 class VersionError(ValueError):
@@ -106,10 +112,34 @@ def read_changelog(root: Path) -> str:
     raise VersionError("CHANGELOG.md: nessuna sezione rilasciata ## [X.Y.Z]")
 
 
+def read_readme(root: Path, filename: str) -> str:
+    """Versione nella riga Version/Versione della tabella di stato del README."""
+    path = root / filename
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise VersionError(f"{filename} non trovato") from None
+    for line in text.splitlines():
+        match = README_ROW_RE.match(line)
+        if not match:
+            continue
+        found = sorted(set(SEMVER_TOKEN_RE.findall(match.group(1))))
+        if not found:
+            raise VersionError(f"{filename}: la riga Version non contiene X.Y.Z")
+        if len(found) > 1:
+            raise VersionError(
+                f"{filename}: la riga Version è ambigua ({', '.join(found)})"
+            )
+        return found[0]
+    raise VersionError(f"{filename}: riga **Version**/**Versione** non trovata")
+
+
 SOURCES = (
     ("pyproject.toml", read_pyproject),
     ("healthcheck.py", read_healthcheck),
     ("CHANGELOG.md", read_changelog),
+    ("README.md", lambda base: read_readme(base, "README.md")),
+    ("README.it.md", lambda base: read_readme(base, "README.it.md")),
 )
 
 
@@ -140,7 +170,15 @@ def check(root: Path | None = None) -> dict:
     }
 
 
-def _fixture(root: Path, *, pyproject: str, healthcheck: str, changelog: str) -> None:
+def _fixture(
+    root: Path,
+    *,
+    pyproject: str,
+    healthcheck: str,
+    changelog: str,
+    readme_en: str | None = None,
+    readme_it: str | None = None,
+) -> None:
     (root / "pyproject.toml").write_text(
         f'[project]\nname = "prova"\nversion = "{pyproject}"\n', encoding="utf-8"
     )
@@ -150,6 +188,14 @@ def _fixture(root: Path, *, pyproject: str, healthcheck: str, changelog: str) ->
     )
     (root / "CHANGELOG.md").write_text(
         "# Changelog\n\n## [Unreleased]\n\n" f"## [{changelog}] - 2026-11-28\n",
+        encoding="utf-8",
+    )
+    (root / "README.md").write_text(
+        "| **Version** | [v" f"{readme_en or changelog}](CHANGELOG.md) (`pyproject.toml`) |\n",
+        encoding="utf-8",
+    )
+    (root / "README.it.md").write_text(
+        "| **Versione** | [v" f"{readme_it or changelog}](CHANGELOG.md) (`pyproject.toml`) |\n",
         encoding="utf-8",
     )
 
@@ -191,6 +237,35 @@ def self_test() -> int:
         assert report["ok"] is False, report
         assert any("non è X.Y.Z" in item for item in report["problems"]), report
 
+        # Il README inglese con il numero vecchio: la documentazione mente.
+        _fixture(root, pyproject="1.4.0", healthcheck="1.4.0", changelog="1.4.0", readme_en="1.1.1")
+        report = check(root)
+        assert report["ok"] is False, report
+        assert any("README.md dice 1.1.1" in item for item in report["problems"]), report
+
+        # Stesso caso per il README italiano, che ha l'etichetta "Versione".
+        _fixture(root, pyproject="1.4.0", healthcheck="1.4.0", changelog="1.4.0", readme_it="1.1.1")
+        report = check(root)
+        assert report["ok"] is False, report
+        assert any("README.it.md dice 1.1.1" in item for item in report["problems"]), report
+        assert report["versions"]["README.md"] == "1.4.0", report
+
+        # Riga assente: senza la riga Version il README non è verificabile.
+        _fixture(root, pyproject="1.4.0", healthcheck="1.4.0", changelog="1.4.0")
+        (root / "README.it.md").write_text("# Senza riga Version\n", encoding="utf-8")
+        report = check(root)
+        assert report["ok"] is False, report
+        assert any("README.it.md" in item and "non trovata" in item for item in report["problems"]), report
+
+        # Due versioni diverse nella stessa riga: non si sceglie a caso.
+        _fixture(root, pyproject="1.4.0", healthcheck="1.4.0", changelog="1.4.0")
+        (root / "README.md").write_text(
+            "| **Version** | [v1.4.0](CHANGELOG.md) — già 1.5.0 |\n", encoding="utf-8"
+        )
+        report = check(root)
+        assert report["ok"] is False, report
+        assert any("ambigua" in item for item in report["problems"]), report
+
         # VERSION assente: un modulo senza versione non è verificabile.
         (root / "pyproject.toml").write_text(
             '[project]\nname = "prova"\nversion = "1.4.0"\n', encoding="utf-8"
@@ -203,9 +278,13 @@ def self_test() -> int:
         assert report["ok"] is False, report
         assert any("VERSION non trovato" in item for item in report["problems"]), report
 
-        # VERSION su una riga annotata (`VERSION: str = "…"`) è valida.
+        # VERSION su una riga annotata (`VERSION: str = "…"`) è valida, e con
+        # la riga Version sistemata tornano d'accordo tutte e cinque le fonti.
         (root / "healthcheck.py").write_text(
             'VERSION: str = "1.4.0"\n', encoding="utf-8"
+        )
+        (root / "README.md").write_text(
+            "| **Version** | [v1.4.0](CHANGELOG.md) |\n", encoding="utf-8"
         )
         assert check(root)["ok"] is True, check(root)
     print("VERSION CHECK SELF-TEST OK")
@@ -234,8 +313,8 @@ def main() -> int:
             print(f"VERSION CHECK OK: tutte le fonti dicono {report['version']}")
         else:
             print(
-                "VERSION CHECK FALLITO: pyproject.toml, healthcheck.py e CHANGELOG.md "
-                "vanno aggiornati insieme"
+                "VERSION CHECK FALLITO: pyproject.toml, healthcheck.py, CHANGELOG.md e le "
+                "righe Version di README.md/README.it.md vanno aggiornati insieme"
             )
     return 0 if report["ok"] else 1
 
