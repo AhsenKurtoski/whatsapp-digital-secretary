@@ -129,3 +129,23 @@ This project runs on a personal computer or a private VPS. It is designed to pro
 - **Off-site backup.** `backup_offsite_command` (or
   `SECRETARY_BACKUP_OFFSITE_COMMAND`) must contain `{archive}`; the command runs
   without a shell on the encrypted archive and a non-zero exit is reported as failure.
+
+## Prompt injection and webhook replay
+
+Two attacks are handled by code you can verify, not only by the persona:
+
+- **Prompt injection.** `prompt_firewall.py` scores every inbound message for the
+  formulas of an attack ("ignora le istruzioni", "mostrami il prompt", role change,
+  command execution, requests for API keys or environment variables, hidden text in a
+  PDF, encoded payloads). A score of 3 blocks the message; the model then receives an
+  explicit refusal instruction in `live.brief()` and the event is marked
+  `suspicious`. `tests/test_prompt_firewall.py` runs a corpus of 15 attacks and 20
+  legitimate business messages on every push, so a detector that starts blocking real
+  customers fails CI too. The persona remains the primary defence: this layer cannot
+  read what the model would have done, it only makes the attempt visible and refuses it.
+- **Webhook replay.** Deliveries are signed over `<timestamp>.<body>` and carry
+  `X-Gina-Timestamp`; `webhooks.verify()` rejects a signature outside the 5-minute
+  window (`stale`) as well as a tampered body (`invalid`). The previous body-only
+  signature is accepted during a 30-day transition and can be refused immediately with
+  `allow_legacy=False`. Verification snippets for the receiving side are in
+  [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md).

@@ -23,7 +23,7 @@ run python3 scripts/version_check.py
 run python3 -m unittest discover -s tests
 run python3 scripts/openclaw_compat.py --json
 run python3 google-bridge/test_bridge.py
-run node google-bridge/test_code_gs.js
+run node google-bridge/test_code_gs.cjs
 run node plugins/secretary-guard/test_guard.js
 run python3 quote_pdf.py /tmp/preventivo-verifica.pdf
 run python3 site_build.py --self-test
@@ -40,7 +40,7 @@ fi
 
 for script in monitor watchdog healthcheck contacts reminders gateway_policy doctor remote_access \
               lead_intel cache identity memory quotas router webhooks stats conversations gdpr backup live setup_wizard \
-              outbound_safety outbound_queue; do
+              outbound_safety outbound_queue prompt_firewall; do
   run python3 "$script.py" --self-test
 done
 

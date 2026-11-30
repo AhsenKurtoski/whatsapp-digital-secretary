@@ -78,6 +78,7 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
 | [`docs/DISASTER_RECOVERY.md`](docs/DISASTER_RECOVERY.md) | Backup cifrati, ripristino verificato, drill trimestrale |
 | [`docs/GDPR.md`](docs/GDPR.md) | Ruoli, retention, diritti dell'interessato, violazioni |
 | [`docs/MEMORY.md`](docs/MEMORY.md) | Memoria per cliente: fatti, ricerca, cifratura, cancellazione |
+| [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md) | Webhook firmati: timestamp, verifica (Python/Node) e finestra anti-replay |
 | [`docs/PLUGINS.md`](docs/PLUGINS.md) | Hook del plugin di guardia e come testare un plugin |
 | [`docs/WSL.md`](docs/WSL.md) | Installazione su Windows con WSL2, passo per passo, e diagnosi dello stato |
 | [`docs/ALWAYS_ON.md`](docs/ALWAYS_ON.md) | Tenere la segreteria online 24/7 con hardware gratuito |
@@ -473,7 +474,7 @@ python3 -m unittest discover -s tests -p 'test_site.py' -v
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 node plugins/secretary-guard/test_guard.js
 python3 google-bridge/test_bridge.py
 python3 monitor.py --self-test

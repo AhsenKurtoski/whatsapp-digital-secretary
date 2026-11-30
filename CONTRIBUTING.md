@@ -44,7 +44,7 @@ python3 -m unittest discover -s tests -v
 python3 -m py_compile *.py google-bridge/*.py
 python3 link_check.py
 python3 scripts/version_check.py
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 python3 monitor.py --self-test
 python3 watchdog.py --self-test
 python3 healthcheck.py --self-test

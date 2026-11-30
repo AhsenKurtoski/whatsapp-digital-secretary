@@ -10,7 +10,7 @@
 
 - [ ] `python3 -m unittest discover -s tests -v`
 - [ ] `python3 -m py_compile *.py google-bridge/*.py`
-- [ ] `node google-bridge/test_code_gs.js`
+- [ ] `node google-bridge/test_code_gs.cjs`
 - [ ] `python3 google-bridge/test_bridge.py`
 - [ ] every self-test: monitor, watchdog, healthcheck, contacts, reminders,
       gateway_policy and doctor

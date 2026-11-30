@@ -205,9 +205,21 @@ def create(base: Path | None = None, paths: list[Path] | None = None,
     os.chmod(tmp, 0o600)
     os.replace(tmp, path)
 
+    # La rotazione considera solo archivi veri: il symlink `gina-latest.ginabk`
+    # non è un backup e, contato nella lista, faceva cancellare l'archivio appena
+    # creato quando keep=1 (l'utente restava con un link rotto).
     removed = 0
-    files = sorted(destination.glob("gina-*.ginabk"), key=lambda p: p.name, reverse=True)
-    for old in files[max(1, int(keep)):]:
+    files = sorted(
+        (p for p in destination.glob("gina-*.ginabk") if p.is_file() and not p.is_symlink()),
+        # Per data: due backup nello stesso secondo hanno nomi con suffisso
+        # (`-1`), e l'ordine alfabetico cancellerebbe proprio il più recente.
+        key=lambda p: (p.stat().st_mtime_ns, p.name),
+        reverse=True,
+    )
+    protected = {path} | set(files[: max(1, int(keep))])
+    for old in files:
+        if old in protected:
+            continue
         try:
             old.unlink()
             removed += 1
@@ -352,7 +364,11 @@ def upload_offsite(archive: str | Path, base: Path | None = None) -> dict:
 def list_backups(base: Path | None = None) -> list[dict]:
     folder = _base(base) / "backups"
     rows = []
-    for path in sorted(folder.glob("gina-*.ginabk"), key=lambda p: p.name, reverse=True):
+    for path in sorted(
+        (p for p in folder.glob("gina-*.ginabk") if p.is_file() and not p.is_symlink()),
+        key=lambda p: (p.stat().st_mtime_ns, p.name),
+        reverse=True,
+    ):
         stat = path.stat()
         rows.append({
             "name": path.name,
