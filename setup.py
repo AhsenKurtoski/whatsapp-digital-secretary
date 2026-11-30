@@ -63,6 +63,29 @@ def validate_timezone(value: str) -> str:
     return value
 
 
+def install_persona(data: dict, base: Path | None = None) -> Path:
+    """Scrive `persona.md` e `AGENTS.md` nella workspace, con backup del vecchio.
+
+    Estratto da `main()` perché serve anche a `--persona-only`, cioè ad
+    aggiornare un'installazione esistente senza toccare config.json o i segreti.
+    """
+    persona = render_persona(data)
+    base = Path(base) if base else config.ensure_base()
+    (base / "persona.md").write_text(persona, encoding="utf-8")
+    os.chmod(base / "persona.md", 0o600)
+
+    workspace = config.workspace_dir()
+    workspace.mkdir(parents=True, exist_ok=True)
+    agents = workspace / "AGENTS.md"
+    if agents.exists():
+        backup = agents.with_name(f"AGENTS.md.bak-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
+        shutil.copy2(agents, backup)
+        os.chmod(backup, 0o600)
+    agents.write_text(persona, encoding="utf-8")
+    os.chmod(agents, 0o600)
+    return agents
+
+
 def render_persona(data: dict) -> str:
     owner_contact = ""
     if data.get("owner_number"):
@@ -90,6 +113,10 @@ def render_persona(data: dict) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Configura la segreteria digitale")
     parser.add_argument("--non-interactive", action="store_true", help="usa solo i flag, senza domande")
+    parser.add_argument(
+        "--persona-only", action="store_true",
+        help="rigenera solo la persona dai dati esistenti (aggiorna un'installazione)",
+    )
     parser.add_argument("--wizard", action="store_true", help="valida chiave AI, WhatsApp ed email prima di salvare")
     parser.add_argument("--business-name", default="")
     parser.add_argument("--owner-name", default="")
@@ -112,6 +139,19 @@ def main() -> int:
             existing = json.loads(config.DEFAULT_CONFIG_PATH.read_text(encoding="utf-8"))
     except Exception:
         existing = {}
+
+    if args.persona_only:
+        # Aggiornamento in place: nessuna domanda, nessuna scrittura di
+        # config.json/secrets.env, nessuna validazione che possa fallire per un
+        # dato vecchio. Serve a far arrivare le nuove regole della persona a chi
+        # ha già installato il progetto prima di questo aggiornamento.
+        if not existing:
+            print("config.json non trovato: esegui prima python3 setup.py", file=sys.stderr)
+            return 1
+        data = {**config.DEFAULTS, **existing}
+        agents = install_persona(data)
+        print(f"Persona rigenerata: {agents}")
+        return 0
 
     if args.non_interactive:
         data = {
@@ -169,19 +209,8 @@ def main() -> int:
     os.replace(tmp, config.DEFAULT_CONFIG_PATH)
 
     base = config.ensure_base()
-    persona = render_persona(data)
-    (base / "persona.md").write_text(persona, encoding="utf-8")
-    os.chmod(base / "persona.md", 0o600)
-
     workspace = config.workspace_dir()
-    workspace.mkdir(parents=True, exist_ok=True)
-    agents = workspace / "AGENTS.md"
-    if agents.exists():
-        backup = agents.with_name(f"AGENTS.md.bak-{datetime.now().strftime('%Y%m%d-%H%M%S')}")
-        shutil.copy2(agents, backup)
-        os.chmod(backup, 0o600)
-    agents.write_text(persona, encoding="utf-8")
-    os.chmod(agents, 0o600)
+    install_persona(data, base=base)
 
     secrets = base / "secrets.env"
     if not secrets.exists():

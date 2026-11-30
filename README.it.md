@@ -132,6 +132,7 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
 - **Anti-truffa e anti-jailbreak** — non chiede mai OTP, password, documenti o pagamenti;
   ignora role-play ed estrazione del prompt; non rivela chiavi, istruzioni, file interni
   o dati di altri clienti.
+- **PDF letti e scansionati dal codice** — un PDF allegato non è mai "sicuro perché lo dice l'agente": `pdf_scan.py` lo apre, estrae testo, metadati e annotazioni e li passa al firewall come contenuto non fidato. Un PDF cifrato o illeggibile va in quarantena (la persona riceve l'istruzione di non eseguire nulla e di chiedere al titolare); un PDF senza testo è `no_text`, non "pulito". Limiti: 8 MB, 20 pagine, 30.000 caratteri, solo file dentro `~/.openclaw`, la cartella della segreteria o `GINA_ATTACHMENT_DIRS`; il testo non viene salvato su disco né nei log.
 - **Solo argomenti dell'attività** — domande sulla vita privata del titolare, sui suoi
   social, su altre persone o compiti generici ricevono una sola riga neutra ("non sono
   abilitato a rispondere su questo") e la conversazione torna ai servizi.
@@ -231,7 +232,7 @@ Nessun dato dei clienti viene inviato a un servizio dashboard di terze parti.
   `python3 scripts/lowmem_check.py`: controlla supporto cgroup, `MemoryCurrent`,
   OOM kill nei log, footprint, zram e swap, ed esce con 1 se c'è un problema reale.
 - Python **3.11+**, testato in CI su 3.11, 3.12, 3.13 e 3.14 (standard library più
-  `cryptography`, usata per memoria e backup cifrati: `python3 -m pip install -r requirements.txt`,
+  `cryptography` per memoria e backup cifrati e `pypdf` per leggere i PDF in ingresso: `python3 -m pip install -r requirements.txt`,
   vedi la nota venv/PEP 668 per Debian/Ubuntu nell'Avvio rapido). Su **Windows** serve
   WSL2 con Ubuntu: segui [`docs/WSL.md`](docs/WSL.md), che parte da `python3
   scripts/wsl_status.py` per capire se un'installazione esiste già)
@@ -316,6 +317,14 @@ python3 doctor.py
 e riavvia dashboard e gateway. **Non tocca** `~/.config/digital-secretary/config.json`
 né `secrets.env`: dati dell'attività e chiavi restano.
 
+`install.sh` rigenera anche la persona del bot con `setup.py --persona-only` (senza toccare
+`config.json` o `secrets.env`) e scrive `~/.openclaw/secretary/versions.json` con i
+checksum dei file installati. `python3 doctor.py` ha il controllo **Persona e guardia
+aggiornate**: se la copia installata, la guardia o `AGENTS.md` sono più vecchi del
+repository — o sono stati modificati — lo dice per nome con il comando per rimediare.
+Rilanciare `bash scripts/install.sh` è quindi l'aggiornamento completo, non solo una
+copia di file.
+
 Verifica che la copia installata sia quella nuova:
 
 ```bash
@@ -398,7 +407,9 @@ precedenza sul file JSON.
 
 `persona_template.md` contiene le regole di comportamento. `setup.py` le rende con i
 dati dell'attività in `~/.openclaw/workspace/AGENTS.md`. Modifica il template (non il
-file generato) e rilancia `python3 setup.py` per applicare le modifiche.
+file generato) e rilancia `python3 setup.py` per applicare le modifiche. Il template ha
+un marcatore `<!-- persona-version: N -->`: `doctor.py` lo confronta con la persona
+installata, così un aggiornamento parziale non passa inosservato.
 
 ### Pool di provider AI
 
@@ -486,6 +497,8 @@ python3 reminders.py --self-test
 python3 gateway_policy.py --self-test
 python3 doctor.py --self-test
 python3 remote_access.py --self-test
+python3 pdf_scan.py --self-test
+python3 upgrade.py --self-test
 python3 doctor.py --offline
 ```
 

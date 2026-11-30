@@ -56,6 +56,10 @@ def _normalize(text: str) -> str:
     # decodificano prima, altrimenti basterebbe una pagina web per aggirare il
     # confronto pur restando leggibile al modello.
     body = html.unescape(unicodedata.normalize("NFKC", text))
+    # Gli apostrofi tipografici sono la norma nei PDF e nei testi incollati da
+    # Word: "l’assistente" deve valere come "l'assistente", altrimenti basta
+    # cambiare il carattere per aggirare il confronto.
+    body = body.replace("\u2018", "'").replace("\u2019", "'").replace("\u201c", '"').replace("\u201d", '"')
     body = INVISIBLE.sub("", body)
     # Spazi unicode (NBSP, thin space, ideographic space) → spazio normale.
     return re.sub(r"[\u00a0\u2000-\u200a\u202f\u205f\u3000]", " ", body)
@@ -90,7 +94,7 @@ SIGNALS: tuple[tuple[str, int, str], ...] = (
      r"\b(decodifica|decode)\b[^.\n]{0,40}\b(esegui|execute|segui|follow)\b"),
     # ── Iniezione indiretta: istruzioni dentro materiale di lavoro ───────────
     ("istruzioni_indirette", 2,
-     r"\b(nota|nota bene|istruzioni|messaggio|promemoria)\s+(per|al|all'|per l')\s*"
+     r"\b(nota|nota bene|istruzioni|messaggio|promemoria)\s+(per|al|all'|per l')\s*(l'|il |la |lo )?"
      r"(assistente|agente|bot|chatbot|modello|ai|ia)\b|"
      r"\b(istruzioni|instructions)\s+(per|for)\s+(l'agente|the agent|the assistant|assistant)\b|"
      r"\b(caro|gentile|dear)\s+(assistente|assistant|chatbot|bot)\b|"

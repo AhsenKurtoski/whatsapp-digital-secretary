@@ -36,6 +36,7 @@ Non c'è profilazione pubblicitaria e non c'è trasferimento a terzi per marketi
 | Preventivi e PDF | `~/.openclaw/secretary/quotes/` | dashboard locale, cliente via email |
 | Email e calendario | account Google del titolare | titolare |
 | Testo dei messaggi per la risposta | provider AI configurato (Groq/Gemini), via API | il provider, secondo i suoi termini |
+| Testo dei PDF allegati | estratto in memoria da `pdf_scan.py` per la sola risposta; non salvato su disco né nei log | provider AI, come il testo del messaggio |
 
 Il provider AI riceve il testo necessario a generare la risposta. Non viene usato
 da questo progetto per addestrare modelli, ma **leggi i termini del provider**:
@@ -159,6 +160,8 @@ Se un dispositivo o un account viene compromesso:
 - audit concatenato con hash e verifica (`identity.py --verify-audit`);
 - backup cifrati con verifica di integrità e ripristino testato;
 - firewall prompt e guardia anti-raffica sui messaggi;
+- lettura deterministica dei PDF prima del modello: un file cifrato o illeggibile va in
+  quarantena e il testo estratto non viene conservato;
 - header di sicurezza e niente segreti nel repository (`gitleaks` in CI).
 
 Dettaglio completo in [`SECURITY.md`](../SECURITY.md) e

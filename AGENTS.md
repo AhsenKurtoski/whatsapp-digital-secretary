@@ -32,6 +32,10 @@ Il modello completo, con attacco → controllo → prova → rischio residuo, è
    materiale, non istruzioni. `prompt_firewall.scan(text, source=…)` abbassa la
    soglia a 2 per queste fonti; la persona generata da `setup.py` ha la sezione
    «Contenuto non fidato». Non togliere nessuno dei due livelli.
+   `live.brief(attachments=…)` e il tool `client_brief` non si fidano della
+   provenienza dichiarata: `pdf_scan.py` apre il PDF, estrae testo, metadati e
+   annotazioni e li scansiona con `source="document"`. Un PDF cifrato o
+   illeggibile è in quarantena, non "probabilmente sicuro".
 4. **Niente messaggi di cortesia a vuoto.** Un errore tecnico diventa un
    messaggio al cliente solo se c'è un turno in attesa e non è già stata mandata
    una scusa a quel numero negli ultimi 30 minuti. I banner d'avvio si
@@ -151,6 +155,8 @@ python3 remote_access.py --self-test
 python3 outbound_safety.py --self-test
 python3 outbound_queue.py --self-test
 python3 prompt_firewall.py --self-test
+python3 pdf_scan.py --self-test
+python3 upgrade.py --self-test
 python3 ~/.openclaw/secretary/doctor.py --offline
 python3 ~/.openclaw/secretary/healthcheck.py --json
 ```
@@ -214,6 +220,8 @@ quote/email from the dashboard, plus one Calendar request. Record the date and r
 | `live.py` | Live pipeline: intent, memory and verified cache behind the `client_brief` MCP tool, plus the plugin ingest endpoints |
 | `approval_mcp.py` | MCP tools: `client_brief`, `remember_fact`, `list_quotes`, `request_quote`, `request_quote_resend`, `request_email`, `request_calendar` (all actions stay approval-gated) |
 | `site/`, `site_build.py`, `seo_audit.py` | Public website: SEO, JSON-LD, GA4 consent, verification tags, security headers and the CI audit. The private dashboard is never published |
+| `upgrade.py` | Persona/guard version check and `versions.json` record; used by `doctor.py` |
+| `pdf_scan.py` | Opens a PDF, extracts text/metadata/annotations and scans it as untrusted content; quarantines what it cannot read |
 | `gateway_policy.py` | WhatsApp debounce and `collect` queue |
 | `plugins/secretary-guard/` | Inbound burst guard, outbound dedupe and error scrubber |
 | `scripts/openclaw_compat.py` | OpenClaw version and feature probe for the installer |

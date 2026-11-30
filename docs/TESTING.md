@@ -20,6 +20,8 @@ python3 outbound_safety.py --self-test   # anti-ban: nessun numero a freddo, raf
 python3 outbound_queue.py --self-test    # coda dei messaggi non consegnati
 python3 prompt_firewall.py --self-test   # attacchi diretti e indiretti bloccati, documenti legittimi passati
 python3 prompt_firewall.py --corpus      # esito del corpus, exit 1 se un attacco passa
+python3 pdf_scan.py --self-test          # PDF vero: testo estratto, iniezione bloccata, cifrato in quarantena
+python3 upgrade.py --self-test           # persona/guardia vecchie e file manomessi distinti
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py

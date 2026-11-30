@@ -40,6 +40,18 @@ TOOLS = [
                 "message": {"type": "string", "description": "Testo esatto dell'ultimo messaggio del cliente."},
                 "phone": {"type": "string", "description": "Numero WhatsApp del cliente, se disponibile."},
                 "client_name": {"type": "string", "description": "Nome del cliente, se noto."},
+                "attachments": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "maxItems": 3,
+                    "description": (
+                        "Percorsi locali dei PDF allegati dal cliente. Vengono aperti e "
+                        "scansionati dal codice (testo, metadati e annotazioni), non dalla "
+                        "tua dichiarazione: un PDF cifrato o illeggibile finisce in "
+                        "quarantena. Solo file dentro ~/.openclaw, la cartella della "
+                        "segreteria o GINA_ATTACHMENT_DIRS."
+                    ),
+                },
                 "source": {
                     "type": "string",
                     "enum": ["chat", "document", "email", "calendar", "web"],
@@ -422,11 +434,24 @@ def _handle_tool(name: str, arguments: dict) -> dict:
         # La provenienza è un dato di sicurezza, non un dettaglio: se il testo
         # arriva da un PDF o da un inoltro il firewall deve saperlo, altrimenti
         # l'iniezione indiretta verrebbe valutata con la soglia della chat.
+        # Gli allegati sono più forti della dichiarazione: vengono risolti e
+        # scansionati qui, quindi un "source: chat" non li rende innocui.
+        raw_attachments = arguments.get("attachments") or []
+        if not isinstance(raw_attachments, list):
+            raise ValueError("attachments deve essere una lista di percorsi")
+        if len(raw_attachments) > 3:
+            raise ValueError("massimo 3 allegati per messaggio")
+        paths: list[str] = []
+        if raw_attachments:
+            import pdf_scan
+
+            paths = [str(pdf_scan.resolve(item)) for item in raw_attachments]
         data = live.brief(
             str(arguments.get("message") or ""),
             str(arguments.get("phone") or ""),
             str(arguments.get("client_name") or ""),
             source=str(arguments.get("source") or "chat"),
+            attachments=paths,
         )
         lines: list[str] = []
         if data.get("answer"):

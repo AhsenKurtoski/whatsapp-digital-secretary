@@ -69,6 +69,8 @@ jobs:
           python outbound_safety.py --self-test
           python outbound_queue.py --self-test
           python prompt_firewall.py --self-test
+          python pdf_scan.py --self-test
+          python upgrade.py --self-test
 
       - name: Test signed bridge client
         run: python google-bridge/test_bridge.py
