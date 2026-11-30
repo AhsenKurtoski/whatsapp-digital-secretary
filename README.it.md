@@ -274,6 +274,8 @@ cd whatsapp-digital-secretary
 #      sudo apt install python3-cryptography        # /usr/bin/python3 delle unità systemd
 #      python3 -m venv .venv && . .venv/bin/activate && python3 -m pip install -r requirements.txt
 #    Con un Python tuo (pyenv, macOS) basta: python3 -m pip install -r requirements.txt
+#    Serve anche pypdf (PDF in ingresso): verifica con `python3 -c "import pypdf"`.
+#    Senza, i PDF vanno in quarantena (fail-closed) e doctor.py lo segnala.
 
 # 1. Crea la configurazione dell'attività e la persona del bot
 python3 setup.py

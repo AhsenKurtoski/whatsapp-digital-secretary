@@ -278,6 +278,8 @@ cd whatsapp-digital-secretary
 #      sudo apt install python3-cryptography        # /usr/bin/python3 of the systemd units
 #      python3 -m venv .venv && . .venv/bin/activate && python3 -m pip install -r requirements.txt
 #    With your own Python (pyenv, macOS) plain pip works: python3 -m pip install -r requirements.txt
+#    `pypdf` is needed too (incoming PDFs): check with `python3 -c "import pypdf"`.
+#    Without it, PDFs go to quarantine (fail-closed) and doctor.py reports it.
 
 # 1. Create the business configuration and the persona
 python3 setup.py
