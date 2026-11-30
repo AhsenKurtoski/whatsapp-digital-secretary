@@ -3,6 +3,33 @@
 Un ban può arrivare senza preavviso. Non è un guasto del software: è una
 decisione di WhatsApp. Questo piano riduce i tempi e protegge i clienti.
 
+## Cosa fa il progetto per non arrivarci
+
+Nessun software può garantire che un numero non venga limitato: WhatsApp decide in
+base a reputazione, segnalazioni e comportamento, e non pubblica le soglie. Queste
+sono le difese implementate e verificate con test, non promesse:
+
+| Rischio | Difesa | Dove |
+|---|---|---|
+| Scrivere a un numero che non ci ha mai contattato (il pattern che porta al ban) | Il progetto rifiuta ogni invio verso numeri senza conversazione: solo il titolare e i contatti con memoria sono raggiungibili, quindi un refuso in `owner_number` non diventa un messaggio a freddo | `outbound_safety.is_known_target`, test `test_outbound_safety` |
+| Raffiche di messaggi | Intervallo minimo tra due messaggi allo stesso numero, tetto per minuto e per ora, testo identico bloccato; il plugin limita anche le risposte di Gina (1,2 s di distanza, 8/minuto, 30/ora) | `outbound_safety.py`, `plugins/secretary-guard/guard.js` |
+| Messaggi notturni | I promemoria proattivi rispettano la fascia di silenzio (21:00–08:00); le risposte a un cliente che scrive passano sempre | `outbound_safety.check(kind="proactive")` |
+| Un guasto trasforma i retry in spam | I messaggi non consegnati vanno in coda, vengono ritentati dal watchdog ogni due minuti, al massimo 5 volte e mai dopo un'ora: un blocco arretrato viene scartato, non inviato in blocco | `outbound_queue.py`, `watchdog.py` |
+| Doppie risposte | Debounce e coda del gateway più la deduplica del plugin (45 s in uscita, 120 s in ingresso) | `gateway_policy.py`, `plugins/secretary-guard` |
+
+Verifica reale sul tuo host (non serve WhatsApp):
+
+```bash
+python3 outbound_safety.py --status      # limiti attivi e traffico delle ultime ore
+python3 outbound_queue.py --status       # messaggi in attesa di retry
+python3 ~/.openclaw/secretary/doctor.py --short   # controllo "Invii WhatsApp (anti-ban)"
+```
+
+Se il tuo uso è intenso (decine di conversazioni al giorno), la difesa vera è
+**WhatsApp Business Cloud API**: è l'unica che elimina il rischio di ban, perché non
+usa l'automazione di WhatsApp Web. È in roadmap e richiede un'azione separata
+(account Meta e verifica business), non una configurazione.
+
 ## Riconoscere il problema
 
 - Il gateway resta connesso ma ogni invio fallisce con errore di autorizzazione.

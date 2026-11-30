@@ -25,6 +25,8 @@ import tempfile
 from datetime import datetime, timedelta
 
 import config
+import outbound_queue
+import outbound_safety
 
 ROME = config.resolve_timezone()
 STATE = os.path.join(str(config.BASE), "reminders_state.json")
@@ -183,6 +185,12 @@ def send_whatsapp(text: str, cfg: dict | None = None, dry: bool = False) -> bool
     if not target:
         print("owner_number non configurato: promemoria non inviato.", file=sys.stderr)
         return False
+    # I promemoria sono messaggi proattivi: rispettano la fascia di silenzio e
+    # i limiti anti-ban come ogni altro invio deciso dal progetto.
+    verdict = outbound_safety.check(target, text, kind="proactive", cfg=cfg)
+    if not verdict["allowed"]:
+        print(f"promemoria non inviato: {verdict['reason']}", file=sys.stderr)
+        return False
     cmd = [
         config.node_bin(), config.openclaw_cli(), "message", "send",
         "--channel", "whatsapp", "--target", target,
@@ -192,10 +200,14 @@ def send_whatsapp(text: str, cfg: dict | None = None, dry: bool = False) -> bool
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
     except Exception as exc:
         print(f"invio non riuscito: {exc}", file=sys.stderr)
+        outbound_queue.enqueue(target, text, str(exc))
         return False
     if result.returncode != 0:
-        print((result.stderr or result.stdout or "")[-300:], file=sys.stderr)
+        error = (result.stderr or result.stdout or "")[-300:]
+        print(error, file=sys.stderr)
+        outbound_queue.enqueue(target, text, error)
         return False
+    outbound_safety.record(target, text)
     return True
 
 

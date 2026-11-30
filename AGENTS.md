@@ -50,7 +50,8 @@ healthy, not able to send without the owner's approval.
 bridge firmato, ruff/mypy/bandit/`pip-audit`/coverage (soglia 86%), la sintassi
 degli script e `scripts/version_check.py`: `pyproject.toml`, `healthcheck.VERSION`,
 la prima sezione rilasciata del CHANGELOG e la riga Version/Versione di
-`README.md` e `README.it.md` devono dire la stessa versione. Ogni **lunedì alle 06:00 UTC** parte una run schedulata con solo
+`README.md` e `README.it.md` devono dire la stessa versione. I test coprono anche le
+difese anti-ban (`outbound_safety`, `outbound_queue`, plugin guard). Ogni **lunedì alle 06:00 UTC** parte una run schedulata con solo
 `quality` e `security`: serve a vedere una CVE nuova di `cryptography` (l'unica
 dipendenza runtime, con intervallo `>=42,<51`) senza aspettare un push.
 
@@ -93,6 +94,8 @@ python3 google-bridge/test_bridge.py
 python3 healthcheck.py --self-test
 python3 doctor.py --self-test
 python3 remote_access.py --self-test
+python3 outbound_safety.py --self-test
+python3 outbound_queue.py --self-test
 python3 ~/.openclaw/secretary/doctor.py --offline
 python3 ~/.openclaw/secretary/healthcheck.py --json
 ```
