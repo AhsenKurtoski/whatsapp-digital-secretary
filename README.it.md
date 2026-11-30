@@ -87,6 +87,7 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
 | [`docs/PUBLISHING.md`](docs/PUBLISHING.md) | Checklist di release e impostazioni del repository |
 | [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) | Storyboard e kit per registrare la demo da 60 secondi |
 | [`SECURITY.md`](SECURITY.md) | Modello di minaccia, hardening, 2FA e sessioni, catena di audit |
+| [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) | Ogni attacco (iniezione indiretta, impersonificazione del titolare, approvazione forzata, raffiche) con il controllo, il test che lo prova e il rischio residuo |
 
 ## Funzionalità
 
@@ -595,7 +596,7 @@ WhatsApp e le chiavi private. Non esporre mai la porta 8787 su Internet.
 | Gmail non funziona | Ri-autorizza `gog` o attiva il bridge Apps Script; controlla la scheda Connettori |
 | Dashboard lenta | Lo stato WhatsApp arriva dallo snapshot del watchdog; esegui `watchdog.py` e controlla `watchdog_state.json` |
 | Avvio gateway lento | Store di sessioni grandi e manutenzione al primo avvio possono richiedere minuti; lascia il servizio attivo ed evita riavvii a raffica |
-| Il bot dice di non poter generare il PDF | Il gateway non vede i tool: `openclaw mcp probe secretary --json` deve elencare `request_quote`. Poi `python3 ~/.openclaw/secretary/doctor.py --short` (controllo **Tool visibili al gateway**) e `systemctl --user restart openclaw-gateway` |
+| Il bot dice di non poter generare il PDF | È un problema di installazione, non un limite del bot. `openclaw mcp probe secretary --json` deve elencare `request_quote` (il tool che la persona chiama è `secretary__request_quote`); poi `python3 ~/.openclaw/secretary/doctor.py --short` (controllo **Tool visibili al gateway**) e `systemctl --user restart openclaw-gateway`. Se manca ancora, rilancia `bash scripts/install.sh`: non si aggira dicendo al bot di inventare un PDF |
 
 ## Roadmap
 

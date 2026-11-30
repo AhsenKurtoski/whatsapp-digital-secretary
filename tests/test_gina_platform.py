@@ -8,6 +8,7 @@ import threading
 import time
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -16,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 import backup  # noqa: E402
 import cache  # noqa: E402
+import config  # noqa: E402
 import conversations  # noqa: E402
 import gdpr  # noqa: E402
 import identity  # noqa: E402
@@ -459,6 +461,51 @@ class GdprTests(TempBase):
         exported = gdpr.export_contact(phone, self.base)
         self.assertEqual(exported["memory"]["phone"], phone)
         self.assertIn("where", gdpr.inventory(self.base))
+
+    def test_delete_contact_covers_alerts_and_outbound_queue(self):
+        # Un diritto all'oblio che lascia indietro alert e invii falliti non è
+        # completo: il numero e il testo restavano sul disco.
+        phone = "+393331112222"
+        other = "+393339998888"
+        (self.base / "alerts.jsonl").write_text(
+            json.dumps({"phone": phone, "kind": "handoff"}) + "\n"
+            + json.dumps({"phone": other, "kind": "handoff"}) + "\n",
+            encoding="utf-8",
+        )
+        (self.base / "outbound_queue.json").write_text(json.dumps({"items": [
+            {"id": "q1", "target": phone, "text": "risposta in attesa", "created_ts": 1},
+            {"id": "q2", "target": other, "text": "altro", "created_ts": 1},
+        ]}), encoding="utf-8")
+        memory.record(phone, "user", "ciao", base=self.base)
+
+        result = gdpr.delete_contact(phone, self.base)
+        self.assertEqual(result["deleted"]["alerts"], 1, result)
+        self.assertEqual(result["deleted"]["queue"], 1, result)
+        remaining_alerts = gdpr._rows(self.base / "alerts.jsonl")
+        self.assertEqual([row["phone"] for row in remaining_alerts], [other])
+        queued = gdpr._queue(self.base)
+        self.assertEqual([item["target"] for item in queued], [other])
+
+    def test_retention_covers_leads_and_alerts(self):
+        # Prima la retention guardava solo memoria, audit e approvazioni: i lead
+        # restavano per sempre, oltre i 180 giorni dichiarati nel GDPR.
+        old = (datetime.now(config.resolve_timezone()) - timedelta(days=400)).isoformat(timespec="seconds")
+        recent = datetime.now(config.resolve_timezone()).isoformat(timespec="seconds")
+        (self.base / "leads.jsonl").write_text(
+            json.dumps({"ts": old, "phone": "+393331112222"}) + "\n"
+            + json.dumps({"ts": recent, "phone": "+393339998888"}) + "\n",
+            encoding="utf-8",
+        )
+        (self.base / "alerts.jsonl").write_text(
+            json.dumps({"ts": old, "kind": "old"}) + "\n", encoding="utf-8")
+        preview = gdpr.retention(180, False, self.base)
+        self.assertEqual(preview["leads"], 1, preview)
+        self.assertEqual(preview["alerts"], 1, preview)
+        self.assertTrue((self.base / "leads.jsonl").is_file(), "l'anteprima non modifica")
+        applied = gdpr.retention(180, True, self.base)
+        self.assertEqual(applied["leads"], 1, applied)
+        self.assertEqual(len(gdpr._rows(self.base / "leads.jsonl")), 1)
+        self.assertEqual(gdpr._rows(self.base / "alerts.jsonl"), [])
 
 
 class BackupTests(TempBase):

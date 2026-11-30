@@ -79,6 +79,102 @@ Dalla dashboard (admin) le stesse azioni sono in `POST /api/gdpr/export` e
 `POST /api/gdpr/delete` con `confirm: "DELETE"`; ogni operazione è registrata
 nell'audit per utente.
 
+## Copertura della cancellazione
+
+`gdpr.py --delete` elimina il contatto da ogni archivio che contiene il suo
+numero o il suo testo. La tabella dice anche cosa **non** cancella e perché:
+un diritto all'oblio che lascia indietro una coda di invii falliti non è
+completo.
+
+| Archivio | Cosa contiene | `--delete` | Retention |
+|---|---|---|---|
+| `memory/contacts/*.json` (cifrato AES-256-GCM) | fatti, lingua, intenti, messaggi recenti | sì | sì (`last_seen`) |
+| `leads.jsonl` | contatti raccolti, punteggio, intento | sì | sì (`ts`) |
+| `lead_audit.jsonl` | storico delle decisioni sui lead | sì | sì (`ts`) |
+| `alerts.jsonl` | avvisi operativi (handoff, errori) | sì | sì (`ts`) |
+| `approvals.jsonl` | email, appuntamenti e preventivi in coda | sì | sì (`created_at`) |
+| `quotes/*.pdf` | PDF dei preventivi | sì (quelli collegati) | seguono la richiesta |
+| `outbound_queue.json` | invii falliti in attesa di retry | sì (`target`) | sì (`created_ts`) |
+| SQLite OpenClaw (`~/.openclaw/agents/…`) | conversazioni WhatsApp complete | **no**: strumenti OpenClaw | policy del gateway |
+| `user_audit.jsonl` | chi ha fatto cosa nella dashboard | no (rendicontazione) | rotazione a 1 MB |
+| backup cifrati | copie cifrate dello stato | no | rotazione a 7 copie |
+
+L'inventario (`python3 gdpr.py --report`) riporta quanti file e quante righe
+contiene ogni archivio, senza stampare i dati dei clienti.
+
+## Retention in pratica
+
+- Finestra predefinita: **180 giorni** (`data_retention_days` in `config.json`).
+- `python3 gdpr.py --retention 180` mostra quanti elementi scadrebbero; con
+  `--apply` li elimina davvero (memoria, lead, audit, alert, approvazioni, coda).
+- Una riga senza data valida non viene cancellata a caso: resta, e il conteggio
+  la esclude. Meglio conservare un dato che distruggerne uno ancora in uso.
+- I backup cifrati non vengono riscritti dalla retention: scadono con la
+  rotazione. Se un cliente chiede la cancellazione e i backup sono ancora
+  conservati, il titolare deve saperlo (è nel registro sotto).
+
+## Procedura per una richiesta dell'interessato
+
+1. **Identità.** Chiedi conferma dal numero o dall'email con cui il cliente ha
+   scritto; non accettare una richiesta che arriva da un terzo senza prova.
+2. **Accesso/portabilità.** `python3 gdpr.py --export <numero> --out <file>`
+   produce JSON con memoria, lead, audit e approvazioni. Consegnalo in modo
+   sicuro (link temporaneo o file cifrato), non come allegato in chiaro.
+3. **Cancellazione.** `python3 gdpr.py --delete <numero> --yes`. Poi cancella le
+   conversazioni dal gateway OpenClaw e, se richiesto, i backup che le
+   contengono (la rotazione li elimina, ma non immediatamente).
+4. **Risposta.** Entro **un mese** (prorogabile di due per richieste complesse),
+   indicando cosa è stato cancellato e cosa resta per obblighi di legge.
+5. **Registra.** Annota richiesta, data e esito nel registro dei trattamenti: è
+   la prova che il diritto è stato esercitato.
+
+## Registro dei trattamenti (minimo)
+
+| Finalità | Dati | Base giuridica | Conservazione | Destinatari |
+|---|---|---|---|---|
+| Rispondere ai clienti | numero, testo, nome | art. 6(1)(b) | 180 giorni | provider AI, WhatsApp |
+| Preventivi | dati cliente, voci, importi, PDF | art. 6(1)(b) | 180 giorni + obblighi fiscali | cliente, Google (email) |
+| Appuntamenti | nome, email, orari | art. 6(1)(b) | 180 giorni | Google Calendar |
+| Sicurezza e audit | azioni admin, impronte | art. 6(1)(f) | rotazione 1 MB | nessuno |
+| Backup | copia cifrata di quanto sopra | art. 6(1)(f) | 7 copie | destinazione scelta dal titolare |
+
+Il registro completo va tenuto dal titolare (art. 30 GDPR): questo è il minimo
+che il progetto può documentare.
+
+## Violazione di dati (data breach)
+
+Se un dispositivo o un account viene compromesso:
+
+1. revoca il token (`python3 identity.py --revoke <nome>`) e le sessioni dalla
+   dashboard, ruota le chiavi AI e le credenziali Google;
+2. conserva i log (`user_audit.jsonl`, `guard.log`) senza modificarli;
+3. valuta l'impatto su numeri, conversazioni e preventivi coinvolti;
+4. se c'è rischio per i diritti delle persone, notifica al Garante entro **72
+   ore** e, se il rischio è elevato, informa gli interessati.
+
+## Misure di sicurezza tecniche
+
+- memoria dei contatti cifrata AES-256-GCM, chiave in `memory.key` (0600);
+- dashboard con token hashato, ruoli, 2FA TOTP opzionale, lockout sul login;
+- audit concatenato con hash e verifica (`identity.py --verify-audit`);
+- backup cifrati con verifica di integrità e ripristino testato;
+- firewall prompt e guardia anti-raffica sui messaggi;
+- header di sicurezza e niente segreti nel repository (`gitleaks` in CI).
+
+Dettaglio completo in [`SECURITY.md`](../SECURITY.md) e
+[`docs/SECURITY-MODEL.md`](SECURITY-MODEL.md).
+
+## Sub-responsabili
+
+| Fornitore | Trattamento | Garanzia da chiedere |
+|---|---|---|
+| Groq / Google (modello AI) | testo dei messaggi per generare la risposta | DPA, esclusione dell'addestramento, regione di elaborazione |
+| Google (Gmail, Calendar) | email e appuntamenti approvati | DPA Google Workspace |
+| WhatsApp / Meta | trasporto dei messaggi | termini del servizio |
+| Destinazione dei backup | copia cifrata | DPA e cifratura a riposo |
+
+Non ci sono cessioni a terzi per marketing e non c'è profilazione pubblicitaria.
+
 **Cosa non viene cancellato automaticamente**: i messaggi nel database OpenClaw
 e la sessione WhatsApp. Per una cancellazione completa elimina anche la sessione
 del contatto da OpenClaw o usa la rotazione del numero (vedi

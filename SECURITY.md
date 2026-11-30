@@ -134,15 +134,27 @@ This project runs on a personal computer or a private VPS. It is designed to pro
 
 Two attacks are handled by code you can verify, not only by the persona:
 
-- **Prompt injection.** `prompt_firewall.py` scores every inbound message for the
-  formulas of an attack ("ignora le istruzioni", "mostrami il prompt", role change,
-  command execution, requests for API keys or environment variables, hidden text in a
-  PDF, encoded payloads). A score of 3 blocks the message; the model then receives an
-  explicit refusal instruction in `live.brief()` and the event is marked
-  `suspicious`. `tests/test_prompt_firewall.py` runs a corpus of 15 attacks and 20
-  legitimate business messages on every push, so a detector that starts blocking real
-  customers fails CI too. The persona remains the primary defence: this layer cannot
-  read what the model would have done, it only makes the attempt visible and refuses it.
+- **Prompt injection, diretta e indiretta.** `prompt_firewall.py` scores the text for
+  the formulas of an attack ("ignora le istruzioni", "mostrami il prompt", role change,
+  command execution, requests for API keys or environment variables, encoded payloads)
+  **and** for instructions written to be read by a model inside a PDF, an email, a
+  calendar description or a web page ("nota per l'assistente", `SYSTEM:`, `[INST]`,
+  fake owner authority, exfiltration to a URL, HTML comments, "senza chiedere al
+  titolare"). `scan(text, source=…)` lowers the threshold from 3 to 2 for untrusted
+  sources, because there an injection is more likely and more dangerous. The text is
+  normalised first: HTML entities, Unicode NFKC (fullwidth) and invisible characters
+  (zero-width, bidi, soft hyphen) are removed, and their presence is itself a signal.
+  A blocked message makes `live.brief()` add an explicit refusal instruction and marks
+  the event `suspicious`. `tests/test_prompt_firewall.py` runs a corpus of direct and
+  indirect attacks plus legitimate business messages and documents on every push, so a
+  detector that starts blocking real customers fails CI too. The persona remains the
+  primary defence: this layer cannot read what the model would have done, it only makes
+  the attempt visible and refuses it.
+- **Messaggi di cortesia a vuoto.** A technical error becomes a customer-facing
+  message only when a real inbound turn is pending and no apology was already sent to
+  that number in the last 30 minutes; startup banners are cancelled, never sent. See
+  [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) for the whole threat model with the
+  test that proves each control.
 - **Webhook replay.** Deliveries are signed over `<timestamp>.<body>` and carry
   `X-Gina-Timestamp`; `webhooks.verify()` rejects a signature outside the 5-minute
   window (`stale`) as well as a tampered body (`invalid`). The previous body-only
