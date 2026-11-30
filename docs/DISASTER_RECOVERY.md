@@ -34,23 +34,33 @@ sbagliata restituiscono `ok: false`.
 
 ### Automazione giornaliera (systemd)
 
-```ini
-# ~/.config/systemd/user/openclaw-backup.service
-[Unit]
-Description=Backup cifrato Gina
-[Service]
-Type=oneshot
-WorkingDirectory=%h/whatsapp-digital-secretary
-ExecStart=/usr/bin/python3 backup.py --create
-ExecStartPost=/usr/bin/python3 backup.py --verify %h/.openclaw/secretary/backups/gina-latest.ginabk
-```
-
-Per un nome stabile, crea un symlink dopo il backup o usa lo script in
-`scripts/backup-daily.sh` (crea, verifica e aggiorna `gina-latest.ginabk`).
+Lo script che fa tutto (crea, verifica, aggiorna `gina-latest.ginabk`, copia
+fuori sede se configurato) è `scripts/backup-daily.sh`; si può lanciare a mano in
+qualsiasi momento:
 
 ```bash
-systemctl --user enable --now openclaw-backup.timer
+bash scripts/backup-daily.sh
+python3 backup.py --list
 ```
+
+Le unità vivono nel repository (`scripts/systemd/openclaw-backup.service.in` e
+`openclaw-backup.timer`): `bash scripts/install.sh` le installa in
+`~/.config/systemd/user/`, ma il timer si attiva solo se lo chiedi:
+
+```bash
+bash scripts/install.sh --with-timer     # installa e avvia il giornaliero (03:17 + jitter)
+systemctl --user list-timers openclaw-backup.timer
+systemctl --user status openclaw-backup.timer
+journalctl --user -u openclaw-backup.service --since '2 days ago'
+```
+
+Senza timer, `python3 doctor.py` segnala l'assenza di un backup recente
+(controllo *Backup cifrato*): un backup che non gira non si nota finché non serve.
+
+Il journal del servizio e il log (`~/.local/state/gina/backup-daily.log`, o
+`SECRETARY_BACKUP_LOG`) contengono solo esito, nome dell'archivio e SHA-256: mai
+la passphrase o il contenuto. Il log sta fuori da `$SECRETARY_BASE` di
+proposito: dentro verrebbe incluso nell'archivio e la verifica fallirebbe.
 
 Copia i backup fuori dalla macchina (disco esterno o storage cifrato): un backup
 sullo stesso disco non protegge da guasto o ransomware.

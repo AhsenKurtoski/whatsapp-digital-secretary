@@ -112,16 +112,22 @@ fails naming the one left behind, which is how the forgotten `1.1.1` in
 python3 -m py_compile *.py google-bridge/*.py
 python3 -m unittest discover -s tests
 python3 google-bridge/test_bridge.py
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 python3 link_check.py
-python3 scripts/version_check.py
+python3 scripts/version_check.py --tag vX.Y.Z
 python3 scripts/version_check.py --self-test
+python3 scripts/license_check.py
 python3 healthcheck.py --self-test
 python3 doctor.py --self-test
 ```
 
 The same checks run in `.github/workflows/ci.yml` on Python 3.11–3.14. Wait for the
 CI run on the release commit to pass before creating the tag.
+
+The tag is no longer trusted on its own: `release.yml` runs
+`version_check.py --tag "$GITHUB_REF_NAME"` before creating the GitHub release, so a
+tag pushed by mistake (`v1.4.1` on a 1.4.0 tree) stops there instead of publishing
+notes for a version that no file reports.
 
 ### 4.3 Tag and publish
 

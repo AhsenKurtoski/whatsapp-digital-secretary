@@ -1,0 +1,11 @@
+[Unit]
+Description=Backup giornaliero Gina
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=openclaw-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -476,7 +476,7 @@ python3 -m unittest discover -s tests -p 'test_site.py' -v
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 node plugins/secretary-guard/test_guard.js
 python3 google-bridge/test_bridge.py
 python3 monitor.py --self-test

@@ -82,6 +82,8 @@ python3 -m unittest discover -s tests -p 'test_openclaw_compat.py' -v
 python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
 python3 scripts/version_check.py
+python3 scripts/version_check.py --tag v<versione>   # come fa release.yml
+python3 scripts/license_check.py
 python3 scripts/openclaw_compat.py --json
 python3 site_build.py --self-test
 python3 seo_audit.py --self-test
@@ -89,7 +91,7 @@ python3 -m unittest discover -s tests -p 'test_site.py' -v
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
 node plugins/secretary-guard/test_guard.js
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 python3 google-bridge/test_bridge.py
 python3 healthcheck.py --self-test
 python3 doctor.py --self-test

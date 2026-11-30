@@ -9,6 +9,12 @@ OPENCLAW_CONFIG="${OPENCLAW_CONFIG:-$HOME/.openclaw/openclaw.json}"
 UNIT_DIR="$HOME/.config/systemd/user"
 DROPIN="$UNIT_DIR/openclaw-gateway.service.d"
 PYTHON="${PYTHON:-$(command -v python3 || command -v python || true)}"
+WITH_TIMER=0
+for arg in "$@"; do
+  if [ "$arg" = "--with-timer" ]; then
+    WITH_TIMER=1
+  fi
+done
 
 if [ -z "$PYTHON" ]; then
   echo "python3 non trovato. Installalo prima di continuare." >&2
@@ -166,6 +172,19 @@ cat > "$DROPIN/timeout.conf" <<'EOF'
 [Service]
 TimeoutStartSec=180
 EOF
+
+# Backup cifrato giornaliero: le unità vivono nel repo, così `git pull` le
+# aggiorna. Il timer si attiva solo con --with-timer: pianificare un job sul
+# computer di qualcuno è una scelta sua, non un effetto collaterale.
+mkdir -p "$UNIT_DIR"
+sed "s#@HERE@#$HERE#g" "$HERE/scripts/systemd/openclaw-backup.service.in" \
+  > "$UNIT_DIR/openclaw-backup.service"
+cp "$HERE/scripts/systemd/openclaw-backup.timer" "$UNIT_DIR/openclaw-backup.timer"
+if [ "$WITH_TIMER" = "1" ]; then
+  systemctl --user daemon-reload
+  systemctl --user enable --now openclaw-backup.timer
+  echo "Backup giornaliero attivo: systemctl --user list-timers openclaw-backup.timer"
+fi
 
 systemctl --user daemon-reload
 
