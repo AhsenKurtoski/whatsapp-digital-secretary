@@ -13,7 +13,7 @@ python3 -m unittest discover -s tests -p 'test_remote_access.py' -v
 python3 -m unittest discover -s tests -p 'test_openclaw_compat.py' -v
 python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
-python3 scripts/version_check.py    # pyproject, healthcheck.VERSION e CHANGELOG d'accordo
+python3 scripts/version_check.py    # pyproject, healthcheck.VERSION, CHANGELOG e README d'accordo
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
@@ -36,8 +36,9 @@ the isolated installer, remote-access and OpenClaw compatibility tests; the comp
 check is silent, Code.gs prints
 `Code.gs handlers: OK`, the guard test prints `secretary guard: OK`, and every
 self-test prints `SELF-TEST OK` with exit code 0. `scripts/version_check.py` prints
-`VERSION CHECK OK: tutte le fonti dicono 1.4.0`: se una delle tre fonti è rimasta
-indietro lo dice per nome, con il valore letto. CI runs the same commands on
+`VERSION CHECK OK: tutte le fonti dicono 1.4.0`: se una delle cinque fonti è rimasta
+indietro (compresa la riga Version/Versione di `README.md` o `README.it.md`) lo dice
+per nome, con il valore letto. CI runs the same commands on
 Python 3.11, 3.12, 3.13 and 3.14.
 
 ## Installazione reale

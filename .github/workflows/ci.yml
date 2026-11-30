@@ -137,7 +137,7 @@ jobs:
       # healthcheck.py ancora alla 1.1.1, senza che nessuno se ne accorgesse.
       # Gira anche sulla run settimanale perché una versione può divergere
       # con un commit di sole due righe.
-      - name: Version consistency (pyproject, healthcheck, CHANGELOG)
+      - name: Version consistency (pyproject, healthcheck, CHANGELOG, READMEs)
         run: |
           python scripts/version_check.py
           python scripts/version_check.py --self-test

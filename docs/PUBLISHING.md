@@ -92,9 +92,11 @@ Before tagging:
 3. Set `VERSION = "X.Y.Z"` in `healthcheck.py`.
 4. Set `version = "X.Y.Z"` in `pyproject.toml`.
 
-Steps 1, 3 and 4 must land in the same commit: `python3 scripts/version_check.py`
-(gate in CI) compares the three sources and fails naming the one left behind, which is
-how the forgotten `1.1.1` in `healthcheck.py` was caught.
+Steps 1, 3, 4 and 6 must land in the same commit: `python3 scripts/version_check.py`
+(gate in CI) compares the five sources (`pyproject.toml`, `healthcheck.VERSION`, the
+latest released CHANGELOG section and the Version/Versione row of both READMEs) and
+fails naming the one left behind, which is how the forgotten `1.1.1` in
+`healthcheck.py` was caught.
 5. Write the release notes in `docs/releases/vX.Y.Z.md` (upgrade steps first, then the
    changelog highlights) and link them from this file.
 6. Update the **Version** row in `README.md` and `README.it.md`.
