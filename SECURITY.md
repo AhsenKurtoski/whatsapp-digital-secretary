@@ -144,7 +144,11 @@ Two attacks are handled by code you can verify, not only by the persona:
   sources, because there an injection is more likely and more dangerous. The text is
   normalised first: HTML entities, Unicode NFKC (fullwidth) and invisible characters
   (zero-width, bidi, soft hyphen) are removed, and their presence is itself a signal.
-  A blocked message makes `live.brief()` add an explicit refusal instruction and marks
+  Incoming PDFs are not trusted by declaration either: `pdf_scan.py` opens the file,
+  extracts text, metadata and annotations and scans them with `source="document"`; a
+  missing `pypdf`, an encrypted or an unreadable PDF is quarantined, and a PDF with no
+  extractable text is reported as `no_text`, never as clean. A blocked message makes
+  `live.brief()` add an explicit refusal instruction and marks
   the event `suspicious`. `tests/test_prompt_firewall.py` runs a corpus of direct and
   indirect attacks plus legitimate business messages and documents on every push, so a
   detector that starts blocking real customers fails CI too. The persona remains the

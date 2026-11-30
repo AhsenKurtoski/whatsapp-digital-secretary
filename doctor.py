@@ -72,6 +72,8 @@ REQUIRED_FILES = [
     "outbound_safety.py",
     "outbound_queue.py",
     "prompt_firewall.py",
+    "pdf_scan.py",
+    "upgrade.py",
     "i18n.json",
 ]
 DASHBOARD_MARKERS = ['data-tab="quotes"', 'id="quotesBody"', 'data-tab="contacts"']
@@ -151,6 +153,7 @@ OPENCLAW_MINIMUM = "2026.4.22"
 # ModuleNotFoundError: il controllo deve fermarsi subito, con la via d'uscita.
 RUNTIME_DEPENDENCIES = {
     "cryptography": "memoria clienti e backup cifrati (AES-256-GCM)",
+    "pypdf": "estrazione e scansione del testo dei PDF (prompt injection indiretta)",
 }
 
 MCP_SERVER_NAME = "secretary"
@@ -465,8 +468,44 @@ def run_checks(
         else:
             checks.append(_check(
                 "persona", "Persona del bot", "ok",
-                "Perimetro, anti-raffica e preventivi presenti.",
+                "Perimetro, anti-raffica, contenuto non fidato e preventivi presenti.",
             ))
+
+    # 3b. Persona e guardia aggiornate. `git pull` non aggiorna la copia
+    # installata né la persona generata: senza questo controllo un'installazione
+    # esistente resta con le regole vecchie e nessuno se ne accorge.
+    try:
+        import upgrade as upgrade_module
+
+        report = upgrade_module.status(base=base, workspace=workspace)
+        if report["outdated"]:
+            checks.append(_check(
+                "upgrade", "Persona e guardia aggiornate", "warn",
+                "Versioni vecchie: " + ", ".join(report["outdated"]) + ".",
+                report["hint"],
+            ))
+        elif report["missing"]:
+            checks.append(_check(
+                "upgrade", "Persona e guardia aggiornate", "fail",
+                "Componenti mancanti: " + ", ".join(report["missing"]) + ".",
+                report["hint"],
+            ))
+        elif report["checked"]:
+            checks.append(_check(
+                "upgrade", "Persona e guardia aggiornate", "ok",
+                f"Persona v{report['persona']['installed']} e guardia allineate.",
+            ))
+        else:
+            checks.append(_check(
+                "upgrade", "Persona e guardia aggiornate", "info",
+                "Nessun repository e nessun versions.json: confronto non possibile.",
+                "bash scripts/install.sh (scrive versions.json)",
+            ))
+    except Exception as exc:  # un controllo non deve impedire gli altri
+        checks.append(_check(
+            "upgrade", "Persona e guardia aggiornate", "info",
+            f"Controllo non eseguito: {str(exc)[:160]}",
+        ))
 
     # 4. Configurazione attività
     if not cfg:
