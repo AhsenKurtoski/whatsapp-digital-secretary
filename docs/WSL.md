@@ -108,6 +108,11 @@ node --version     # 22.x
 (AES-256-GCM). Se manca, `scripts/install.sh` e `doctor.py` si fermano subito con il
 comando da eseguire.
 
+Serve anche `pypdf` per leggere i PDF in ingresso: verifica con
+`python3 -c "import pypdf"`. Se manca, l'installazione parte lo stesso ma ogni PDF va in
+quarantena (fail-closed): installalo con `python3 -m pip install -r requirements.txt` o
+dentro una venv, come indicato sopra.
+
 Installa **OpenClaw 2026.4.22+** seguendo la guida ufficiale (<https://openclaw.ai>) e
 completa `openclaw onboard`, poi verifica:
 
