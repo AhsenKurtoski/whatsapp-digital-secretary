@@ -23,6 +23,9 @@ jobs:
             exit 1
           fi
 
+      - name: Verify tag matches version sources
+        run: python3 scripts/version_check.py --tag "$GITHUB_REF_NAME"
+
       - name: Extract release notes from CHANGELOG
         run: |
           version="${GITHUB_REF_NAME#v}"

@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
 """Webhook verso Zapier, Make, HubSpot o endpoint propri.
 
-Ogni consegna è firmata `X-Gina-Signature: sha256=<hmac>` sul corpo esatto,
-così il ricevente può verificare che arrivi da questa installazione. Gli
-endpoint sono solo HTTPS, oppure HTTP su loopback per i test. Le consegne non
-bloccano la dashboard: timeout breve, due tentativi, log senza segreti.
+Ogni consegna è firmata `X-Gina-Signature: sha256=<hmac>` su
+`<timestamp>.<corpo esatto>`, con il timestamp in `X-Gina-Timestamp`: senza il
+timestamp una firma valida può essere riprodotta all'infinito. Il ricevente
+verifica con `webhooks.verify(...)`, che controlla firma e finestra (5 minuti di
+default); la vecchia firma sul solo corpo resta accettata per la transizione,
+ma `allow_legacy=False` la rifiuta. Gli endpoint sono solo HTTPS, oppure HTTP
+su loopback per i test. Le consegne non bloccano la dashboard: timeout breve,
+due tentativi, log senza segreti.
+
+Documentazione per chi riceve i webhook: `docs/WEBHOOKS.md`.
 
 Uso:
     python3 webhooks.py --list
@@ -37,6 +43,54 @@ EVENTS = ("lead.created", "quote.created", "quote.approved", "appointment.create
 MAX_ENDPOINTS = 20
 TIMEOUT = 5.0
 RETRIES = 1
+SIGNATURE_TOLERANCE_SECONDS = 300
+
+
+def signature(secret: str, timestamp: int, body: bytes) -> str:
+    """Firma Stripe-style: HMAC-SHA256 di `<timestamp>.<corpo esatto>`."""
+    message = str(int(timestamp)).encode("ascii") + b"." + body
+    return "sha256=" + hmac.new(secret.encode("utf-8"), message, hashlib.sha256).hexdigest()
+
+
+def legacy_signature(secret: str, body: bytes) -> str:
+    """Firma della versione precedente (solo corpo), per la transizione."""
+    return "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+
+
+def verify(
+    body: bytes,
+    signature_value: str | None,
+    timestamp: str | int | None,
+    secret: str,
+    tolerance: int = SIGNATURE_TOLERANCE_SECONDS,
+    now: float | None = None,
+    allow_legacy: bool = True,
+) -> dict:
+    """Verifica firma e freschezza di una consegna. Non eccepisce mai.
+
+    Ritorna `{ok, reason, age_seconds}` con reason in `ok`, `legacy`, `stale`,
+    `invalid`, `missing`. `stale` significa firma valida ma vecchia: è un replay
+    (o un retry troppo lento) e va rifiutato con 400, non riprocessato.
+    """
+    if not signature_value:
+        return {"ok": False, "reason": "missing", "age_seconds": 0}
+    if timestamp in (None, ""):
+        if not allow_legacy:
+            return {"ok": False, "reason": "invalid", "age_seconds": 0}
+        expected = legacy_signature(secret, body)
+        ok = hmac.compare_digest(str(signature_value), expected)
+        return {"ok": ok, "reason": "legacy" if ok else "invalid", "age_seconds": 0}
+    try:
+        stamp = int(str(timestamp))
+    except (TypeError, ValueError):
+        return {"ok": False, "reason": "invalid", "age_seconds": 0}
+    expected = signature(secret, stamp, body)
+    if not hmac.compare_digest(str(signature_value), expected):
+        return {"ok": False, "reason": "invalid", "age_seconds": 0}
+    age = int(abs((now if now is not None else time.time()) - stamp))
+    if age > max(1, int(tolerance)):
+        return {"ok": False, "reason": "stale", "age_seconds": age}
+    return {"ok": True, "reason": "ok", "age_seconds": age}
 
 
 def _base(base: Path | None = None) -> Path:
@@ -135,14 +189,15 @@ def remove_endpoint(endpoint_id: int, base: Path | None = None) -> bool:
 
 
 def _post(url: str, body: bytes, secret: str) -> tuple[bool, int, str]:
-    signature = "sha256=" + hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
+    timestamp = int(time.time())
     request = urllib.request.Request(
         url,
         data=body,
         headers={
             "Content-Type": "application/json; charset=utf-8",
             "User-Agent": "Gina-Secretary/1.0",
-            "X-Gina-Signature": signature,
+            "X-Gina-Signature": signature(secret, timestamp, body),
+            "X-Gina-Timestamp": str(timestamp),
             "X-Gina-Event": json.loads(body.decode("utf-8")).get("event", ""),
         },
         method="POST",
@@ -249,6 +304,7 @@ def self_test() -> None:
             received.append({
                 "body": body,
                 "signature": self.headers.get("X-Gina-Signature"),
+                "timestamp": self.headers.get("X-Gina-Timestamp"),
                 "event": self.headers.get("X-Gina-Event"),
             })
             self.send_response(200)
@@ -271,8 +327,28 @@ def self_test() -> None:
             assert result["ok"] is True, result
             assert len(received) == 1, received
             body = received[0]["body"]
-            expected = "sha256=" + hmac.new(b"s3cret", body, hashlib.sha256).hexdigest()
-            assert received[0]["signature"] == expected, received[0]["signature"]
+            stamp = received[0]["timestamp"]
+            assert stamp, "ogni consegna deve portare X-Gina-Timestamp"
+            assert received[0]["signature"] == signature("s3cret", int(stamp), body), received[0]["signature"]
+            fresh = verify(body, received[0]["signature"], stamp, "s3cret")
+            assert fresh["ok"] is True and fresh["reason"] == "ok", fresh
+            assert fresh["age_seconds"] <= 2, fresh
+            # Replay: la stessa firma con un timestamp vecchio non è più valida.
+            old = int(stamp) - SIGNATURE_TOLERANCE_SECONDS - 1
+            replay = verify(body, signature("s3cret", old, body), str(old), "s3cret")
+            assert replay["ok"] is False and replay["reason"] == "stale", replay
+            # Corpo alterato: firma diversa.
+            tampered = verify(body + b" ", received[0]["signature"], stamp, "s3cret")
+            assert tampered["ok"] is False and tampered["reason"] == "invalid", tampered
+            # Firma della versione precedente (solo corpo): accettata in transizione.
+            legacy = verify(body, legacy_signature("s3cret", body), None, "s3cret")
+            assert legacy == {"ok": True, "reason": "legacy", "age_seconds": 0}, legacy
+            assert verify(body, legacy_signature("s3cret", body), None, "s3cret",
+                          allow_legacy=False)["ok"] is False
+            # Senza firma: rifiutato, mai processato.
+            assert verify(body, None, stamp, "s3cret")["reason"] == "missing"
+            # Secret sbagliato: rifiutato.
+            assert verify(body, received[0]["signature"], stamp, "altro")["reason"] == "invalid"
             assert json.loads(body)["event"] == "lead.created"
 
             # Evento non sottoscritto: nessuna consegna.

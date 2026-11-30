@@ -29,7 +29,7 @@ for module in lead_intel memory cache identity quotas router webhooks stats \
               conversations gdpr backup live setup_wizard gateway_policy approval_store \
               quote_pdf remote_access config site_build seo_audit link_check \
               contacts monitor reminders watchdog healthcheck doctor \
-              outbound_safety outbound_queue; do
+              outbound_safety outbound_queue prompt_firewall; do
   if [ -f "$module.py" ]; then
     # shellcheck disable=SC2086
     $COVERAGE run --append "$module.py" --self-test >/dev/null 2>&1 || true

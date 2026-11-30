@@ -98,5 +98,5 @@ servono `clasp push` e un **nuovo deployment** (quello vecchio non si aggiorna d
 
 ```bash
 python3 test_bridge.py       # protocollo client + scrittura config 0600
-node test_code_gs.js         # handler Apps Script con servizi Google simulati
+node test_code_gs.cjs         # handler Apps Script con servizi Google simulati
 ```

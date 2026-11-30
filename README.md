@@ -83,6 +83,7 @@ explicit approval.
 | [`docs/DISASTER_RECOVERY.md`](docs/DISASTER_RECOVERY.md) | Encrypted backups, verified restore, quarterly drill |
 | [`docs/GDPR.md`](docs/GDPR.md) | Roles, retention, data subject rights, breach steps |
 | [`docs/MEMORY.md`](docs/MEMORY.md) | Per-customer memory: facts, search, encryption, erasure |
+| [`docs/WEBHOOKS.md`](docs/WEBHOOKS.md) | Signed webhooks: timestamp, verification snippets (Python/Node) and the anti-replay window |
 | [`docs/PLUGINS.md`](docs/PLUGINS.md) | Guard plugin hooks and how to test a plugin |
 | [`docs/WSL.md`](docs/WSL.md) | Installing on Windows with WSL2, step by step, plus a status check |
 | [`docs/ALWAYS_ON.md`](docs/ALWAYS_ON.md) | Keeping the secretary online 24/7 on free hardware |
@@ -475,7 +476,7 @@ python3 -m unittest discover -s tests -p 'test_site.py' -v
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
 python3 scripts/smoke_guard.py
-node google-bridge/test_code_gs.js
+node google-bridge/test_code_gs.cjs
 node plugins/secretary-guard/test_guard.js
 python3 google-bridge/test_bridge.py
 python3 monitor.py --self-test
