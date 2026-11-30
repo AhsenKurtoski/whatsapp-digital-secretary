@@ -6,6 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- **Version consistency gate** (`scripts/version_check.py`, CI): `pyproject.toml`,
+  `healthcheck.VERSION` and the first released CHANGELOG section must report the same
+  `X.Y.Z`, or the check fails naming the source that is behind. This is the v1.1.1
+  regression: the dashboard and the release notes disagreed because nothing compared
+  the three files. It runs in `scripts/verify.sh`, in the `quality` CI job (including
+  the weekly run) and in the publishing checklist, and its `--self-test` covers the
+  lagging `healthcheck.py`, a lagging CHANGELOG, a missing released section and a
+  malformed version.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
