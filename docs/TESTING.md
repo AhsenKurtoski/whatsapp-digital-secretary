@@ -30,12 +30,13 @@ python3 doctor.py --self-test
 python3 remote_access.py --self-test
 ```
 
-Expected result: `scripts/verify.sh` prints `VERIFICA OK`, the whole suite passes
-(426 tests at the time of writing), including
-the isolated installer, remote-access and OpenClaw compatibility tests; the compile
-check is silent, Code.gs prints
+Expected result: `scripts/verify.sh` prints `VERIFICA OK`, the whole suite passes,
+including the isolated installer, remote-access and OpenClaw compatibility tests; the
+compile check is silent, Code.gs prints
 `Code.gs handlers: OK`, the guard test prints `secretary guard: OK`, and every
-self-test prints `SELF-TEST OK` with exit code 0. `scripts/version_check.py` prints
+self-test prints `SELF-TEST OK` with exit code 0. **The number of tests is deliberately
+not written here**: it changed between 158, 414 and 426 and aged every time. The
+commands above are the source of truth. `scripts/version_check.py` prints
 `VERSION CHECK OK: tutte le fonti dicono 1.4.0`: se una delle cinque fonti è rimasta
 indietro (compresa la riga Version/Versione di `README.md` o `README.it.md`) lo dice
 per nome, con il valore letto. CI runs the same commands on
