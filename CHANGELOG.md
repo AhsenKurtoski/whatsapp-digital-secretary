@@ -19,6 +19,16 @@ project adheres to [Semantic Versioning](https://semver.org/).
   released section, an old version in either README, a missing or ambiguous Version
   row, and a malformed version.
 
+### Fixed
+
+- **Test counts in the documentation**: `docs/TESTING.md` and `AGENTS.md` still said
+  414 unit tests while the suite runs 426, the seven `tests/test_version_check.py`
+  cases included; both now say 426. The other numbers scattered in the docs were
+  re-checked rather than assumed: `bash scripts/coverage.sh` still measures **87 %**
+  against the documented 86 % gate, so the READMEs, `AGENTS.md` and `docs/AUDIT.md`
+  were already correct. Older counts in `CHANGELOG.md` and `docs/releases/` are
+  history and were left untouched.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
