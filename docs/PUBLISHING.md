@@ -91,6 +91,10 @@ Before tagging:
    - `[X.Y.Z]: .../releases/tag/vX.Y.Z`
 3. Set `VERSION = "X.Y.Z"` in `healthcheck.py`.
 4. Set `version = "X.Y.Z"` in `pyproject.toml`.
+
+Steps 1, 3 and 4 must land in the same commit: `python3 scripts/version_check.py`
+(gate in CI) compares the three sources and fails naming the one left behind, which is
+how the forgotten `1.1.1` in `healthcheck.py` was caught.
 5. Write the release notes in `docs/releases/vX.Y.Z.md` (upgrade steps first, then the
    changelog highlights) and link them from this file.
 6. Update the **Version** row in `README.md` and `README.it.md`.
@@ -108,6 +112,8 @@ python3 -m unittest discover -s tests
 python3 google-bridge/test_bridge.py
 node google-bridge/test_code_gs.js
 python3 link_check.py
+python3 scripts/version_check.py
+python3 scripts/version_check.py --self-test
 python3 healthcheck.py --self-test
 python3 doctor.py --self-test
 ```
