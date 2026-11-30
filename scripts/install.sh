@@ -40,6 +40,14 @@ if ! "$PYTHON" -c 'import cryptography' >/dev/null 2>&1; then
   exit 1
 fi
 
+# pypdf non blocca l'avvio: senza di esso pdf_scan.py mette in quarantena ogni
+# PDF (fail-closed). Ma un'installazione che rifiuta tutti gli allegati non è
+# "aggiornata", quindi va detto subito, non scoperto dal primo cliente.
+if ! "$PYTHON" -c 'import pypdf' >/dev/null 2>&1; then
+  echo "warning: pypdf assente: i PDF in ingresso finiranno in quarantena (nessuna esecuzione, nessun crash)." >&2
+  echo "warning: installa con: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
+fi
+
 if ! command -v systemctl >/dev/null 2>&1; then
   echo "systemd non disponibile: avvia i processi manualmente o usa una macchina con systemd utente (Linux/WSL2)." >&2
   exit 1
