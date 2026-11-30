@@ -106,7 +106,8 @@ python3 doctor.py
 
 I dati dell'attività (`~/.config/digital-secretary/config.json`) e le chiavi
 (`~/.openclaw/secretary/secrets.env`) non vengono toccati. Se `doctor.py` non segnala
-`FAIL`, la segreteria è aggiornata. I dettagli e la verifica della copia installata sono
+`FAIL` né il controllo **Persona e guardia aggiornate**, la segreteria è aggiornata:
+l'installer rigenera la persona e registra i checksum in `versions.json`. I dettagli e la verifica della copia installata sono
 nel [README](../README.it.md#aggiornare-uninstallazione-esistente).
 
 ## Errori tipici e soluzione in una riga

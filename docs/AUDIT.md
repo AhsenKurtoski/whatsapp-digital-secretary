@@ -21,7 +21,7 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 | Multi-business | **No** | — | Una installazione = una attività: una sola config, una sola memoria. Servirebbe partizionare config, memoria e coda per `business_id` |
 | Notifiche avanzate | **Parziale** | `monitor.py` (urgenze/overdue), `digest.py`, `/api/alerts`, `/api/health/notify` | Classificazione "cliente importante" non configurabile; le urgenze sono euristiche |
 | Ricerca conversazioni | **Parziale** | `memory.search` (usata dal bot), lista conversazioni in dashboard | La dashboard non ha full-text per nome/numero/data/contenuto: solo filtro e lista |
-| Gestione allegati | **Parziale** | PDF preventivi in uscita (`quote_pdf`, bridge attachments) | In ingresso foto/PDF/audio li riceve OpenClaw ma il progetto non li classifica né li archivia |
+| Gestione allegati | **Parziale** | PDF preventivi in uscita (`quote_pdf`, bridge attachments); PDF in ingresso scansionati da `pdf_scan.py` quando arrivano a `client_brief` | Foto e audio non sono classificati né archiviati; i PDF non vengono conservati, solo letti per la risposta |
 
 ## 2. Sicurezza e privacy
 
@@ -29,7 +29,7 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 |---|---|---|
 | Isolamento tra clienti | **Parziale** | Memoria cifrata per numero (`memory.py`, test `test_contact_file_is_encrypted_at_rest`), transcript redatti, ogni endpoint dashboard richiede ruolo. Non è un multi-tenant: chi ha ruolo `viewer`/`operator` vede tutte le conversazioni dell'attività |
 | Nessun cliente ottiene dati altrui | **Da provare** | Non esiste una superficie pubblica per clienti: il rischio è lato dashboard. Serve un test avversariale su token condivisi e URL manipolati |
-| Prompt injection (messaggi e allegati) | **Parziale** | `gateway_policy` valida i tool esposti, `smoke_guard` protegge i test, `test_persona` verifica il tono. **Manca** un corpus di attacchi ("ignora le istruzioni…", PDF con testo nascosto) eseguito in CI |
+| Prompt injection (messaggi e allegati) | **Parziale** | `prompt_firewall.py` con soglia 2 per fonti non fidate e corpus in CI (`tests/test_prompt_firewall.py`); `pdf_scan.py` apre i PDF, estrae testo/metadati/annotazioni e li scansiona (`tests/test_pdf_scan.py`); persona e `docs/SECURITY-MODEL.md`. Un attacco in una forma mai vista può ancora passare |
 | Webhook falsificati / replay | **Parziale** | Firma `X-Gina-Signature: sha256=<hmac>` sul corpo esatto (`webhooks.py`), secret per endpoint | La firma **non include un timestamp**: un corpo firmato intercettato può essere riprodotto. Manca una finestra anti-replay |
 | Scadenza e revoca sessioni | **Sì** | `SESSION_TTL = 12h`, cookie `HttpOnly; SameSite=Strict`, `revoke_sessions()`, rotazione token, TOTP 2FA (`identity.py`) | — |
 | Cifratura memoria, backup, credenziali | **Sì** | Memoria cifrata, backup scrypt + AES-GCM (`backup.py`), `secrets.env` 600, nessun segreto nel repo; test dedicati | La chiave locale vive in `~/.openclaw/secretary` con permessi 600: chi ha la shell dell'utente ha i dati |

@@ -136,6 +136,7 @@ explicit approval.
 - **Anti-fraud and anti-jailbreak** — never asks for OTPs, passwords, documents or
   payments; ignores role-play and prompt-extraction attempts; never reveals keys,
   prompts, internal files or other customers' data.
+- **PDFs read and scanned by code** — an attached PDF is never "safe because the agent says so": `pdf_scan.py` opens it, extracts text, metadata and annotations and passes them to the firewall as untrusted content. An encrypted or unreadable PDF is quarantined (the persona is told not to follow anything in it and to ask the owner); a PDF with no text is `no_text`, not "clean". Limits: 8 MB, 20 pages, 30,000 characters, only files inside `~/.openclaw`, the secretary folder or `GINA_ATTACHMENT_DIRS`, and extracted text is never written to disk or logs.
 - **Business-only scope** — questions about the owner's private life, his social
   profiles, other people or unrelated tasks get one neutral line ("non sono abilitato
   a rispondere su questo") and the conversation returns to the business.
@@ -234,7 +235,7 @@ customer data is sent to a third-party dashboard service.
   `python3 scripts/lowmem_check.py`: it checks cgroup support, `MemoryCurrent`,
   OOM kills in the journal, footprint, zram and swap, and exits 1 on a real failure.
 - Python **3.11+**, tested in CI on 3.11, 3.12, 3.13 and 3.14 (standard library plus
-  `cryptography`, used for memory and backup encryption: `python3 -m pip install -r requirements.txt`,
+  `cryptography` for memory and backup encryption and `pypdf` to read incoming PDFs: `python3 -m pip install -r requirements.txt`,
   see the venv/PEP 668 note for Debian/Ubuntu in Quick start). **Windows** needs WSL2
   with Ubuntu: follow [`docs/WSL.md`](docs/WSL.md), which starts from `python3
   scripts/wsl_status.py` to tell you whether an installation already exists
@@ -319,6 +320,13 @@ python3 doctor.py
 units and restarts the dashboard and gateway. It does **not** touch
 `~/.config/digital-secretary/config.json` or `secrets.env`, so business data and keys
 survive.
+
+It also regenerates the bot persona with `setup.py --persona-only` and writes
+`~/.openclaw/secretary/versions.json` with the checksums of the installed files.
+`python3 doctor.py` has a **Persona e guardia aggiornate** check: if the installed copy,
+the guard or `AGENTS.md` is older than the repository — or was modified — it names it and
+prints the command that fixes it. Re-running `bash scripts/install.sh` is therefore the
+complete update, not just a file copy.
 
 Check that the installed copy is the new one:
 
@@ -488,6 +496,8 @@ python3 reminders.py --self-test
 python3 gateway_policy.py --self-test
 python3 doctor.py --self-test
 python3 remote_access.py --self-test
+python3 pdf_scan.py --self-test
+python3 upgrade.py --self-test
 python3 doctor.py --offline
 ```
 

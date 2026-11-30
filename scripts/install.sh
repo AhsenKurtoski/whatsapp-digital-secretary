@@ -125,7 +125,8 @@ install -m 700 "$HERE/remote_access.py" "$BASE/remote_access.py"
 # Moduli della piattaforma: dashboard, MCP e plugin li importano dalla copia
 # installata, quindi devono essere presenti con i permessi privati.
 for module in lead_intel memory cache identity quotas router webhooks stats \
-              conversations gdpr backup live outbound_safety outbound_queue prompt_firewall; do
+              conversations gdpr backup live outbound_safety outbound_queue prompt_firewall \
+              pdf_scan upgrade; do
   install -m 700 "$HERE/$module.py" "$BASE/$module.py"
 done
 mkdir -p "$BASE/plugins"
@@ -133,6 +134,20 @@ chmod 700 "$BASE/plugins"
 rm -rf "$BASE/plugins/secretary-guard"
 cp -r "$HERE/plugins/secretary-guard" "$BASE/plugins/secretary-guard"
 chmod -R u+rwX,go-rwx "$BASE/plugins/secretary-guard"
+
+# `git pull` aggiorna il repo, non la persona già generata: senza questo passo
+# un'installazione esistente continuerebbe con le regole vecchie (niente
+# sezione sul contenuto non fidato) e la guardia nuova non basterebbe.
+# `--persona-only` non tocca config.json né secrets.env.
+if ! "$PYTHON" "$HERE/setup.py" --persona-only; then
+  echo "warning: persona non rigenerata. Rimedio: python3 $HERE/setup.py --persona-only" >&2
+fi
+
+# Registro delle versioni installate: serve a doctor/upgrade per accorgersi di
+# file vecchi o manomessi anche quando il repository non è più disponibile.
+if ! "$PYTHON" "$BASE/upgrade.py" --write-record --repo "$HERE" >/dev/null; then
+  echo "warning: versions.json non scritto; il controllo aggiornamenti resterà non verificabile." >&2
+fi
 
 install -m 700 "$HERE/google-bridge/bridge_client.py" "$BASE/bridge_client.py"
 mkdir -p "$BASE/google-bridge"
