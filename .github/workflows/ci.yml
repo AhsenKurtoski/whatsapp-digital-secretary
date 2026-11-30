@@ -133,6 +133,15 @@ jobs:
           python seo_audit.py --self-test
           python -m unittest discover -s tests -p 'test_site.py' -v
 
+      # Il caso v1.1.1: pyproject.toml e CHANGELOG già alla 1.4.0 e
+      # healthcheck.py ancora alla 1.1.1, senza che nessuno se ne accorgesse.
+      # Gira anche sulla run settimanale perché una versione può divergere
+      # con un commit di sole due righe.
+      - name: Version consistency (pyproject, healthcheck, CHANGELOG)
+        run: |
+          python scripts/version_check.py
+          python scripts/version_check.py --self-test
+
       - name: Coverage (soglia 86%)
         run: bash scripts/coverage.sh
 
