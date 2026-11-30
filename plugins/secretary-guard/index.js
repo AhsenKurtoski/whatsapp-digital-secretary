@@ -6,10 +6,12 @@ import {
   fingerprint,
   isFailedAgentRun,
   markInboundAnswered,
+  recordOutbound,
   releaseInboundForRecipient,
   releaseInboundForScope,
   shouldSuppressDuplicate,
   shouldSuppressDuplicateInbound,
+  shouldThrottleOutbound,
 } from "./guard.js";
 
 const FALLBACK_TEXT =
@@ -203,6 +205,14 @@ export default definePluginEntry({
         guardLog(`duplicate_suppressed hash=${fingerprint(cleaned)} len=${String(cleaned).length}`);
         return { cancel: true, cancelReason: "duplicate_reply" };
       }
+      // Anti-ban: nessuna raffica verso lo stesso numero. Il conteggio avviene
+      // solo su un invio riuscito (`message_sent`), così un retry legittimo non
+      // viene scambiato per spam.
+      const paced = shouldThrottleOutbound(event?.to);
+      if (paced.throttled) {
+        guardLog(`outbound_paced reason=${paced.reason} hash=${fingerprint(cleaned)}`);
+        return { cancel: true, cancelReason: "outbound_paced" };
+      }
       // Risposta realmente consegnata: alimenta la memoria e la cache condivisa
       // (solo se generica; il filtro privacy vive in live.py).
       if (typeof fetch === "function" && typeof cleaned === "string" && cleaned.trim()) {
@@ -222,6 +232,7 @@ export default definePluginEntry({
     try {
       api.on("message_sent", (event, ctx) => {
         const scope = ctx?.sessionKey || event?.sessionKey;
+        if (event?.success !== false) recordOutbound(event?.to || scope);
         if (event?.success === false) {
           releaseInboundForScope(scope);
           releaseInboundForRecipient(event?.to);

@@ -69,6 +69,8 @@ REQUIRED_FILES = [
     "gdpr.py",
     "backup.py",
     "live.py",
+    "outbound_safety.py",
+    "outbound_queue.py",
     "i18n.json",
 ]
 DASHBOARD_MARKERS = ['data-tab="quotes"', 'id="quotesBody"', 'data-tab="contacts"']
@@ -361,6 +363,33 @@ def run_checks(
         checks.append(_check(
             "deps", "Dipendenze Python", "ok",
             "cryptography presente: memoria clienti e backup cifrati attivi.",
+        ))
+
+    # 1c. Anti-ban e coda dei messaggi non consegnati
+    try:
+        import outbound_queue
+        import outbound_safety
+
+        active = outbound_safety.limits(cfg)
+        queued = outbound_queue.status(base)
+        if queued["pending"] >= 10:
+            checks.append(_check(
+                "outbound", "Invii WhatsApp (anti-ban)", "warn",
+                f"{queued['pending']} messaggi in coda: il canale sta fallendo da un po'.",
+                "python3 ~/.openclaw/secretary/outbound_queue.py --flush",
+            ))
+        else:
+            checks.append(_check(
+                "outbound", "Invii WhatsApp (anti-ban)", "ok",
+                f"{active['max_per_minute']}/minuto, "
+                f"{active['max_per_hour_per_number']}/ora per numero, "
+                f"{queued['pending']} in coda.",
+            ))
+    except Exception as exc:
+        checks.append(_check(
+            "outbound", "Invii WhatsApp (anti-ban)", "warn",
+            f"Moduli anti-ban non leggibili ({exc}): invii senza limiti di ritmo.",
+            "git pull && bash scripts/install.sh",
         ))
 
     # 2. Scheda Preventivi/Contatti davvero installata

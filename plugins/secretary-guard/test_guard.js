@@ -3,16 +3,70 @@ import {
   GUARD_LIMITS,
   isFailedAgentRun,
   markInboundAnswered,
+  recordOutbound,
   releaseInboundForRecipient,
   releaseInboundForScope,
   resetGuardState,
   shouldSuppressDuplicate,
   shouldSuppressDuplicateInbound,
+  shouldThrottleOutbound,
 } from "./guard.js";
 
 function inbound(text, sender = "+393331112222", session = "whatsapp:owner") {
   return { content: text, senderId: sender, sessionKey: session, channel: "whatsapp" };
 }
+
+// Outbound pacing: a real burst is cancelled, a normal reply is not.
+resetGuardState();
+assert.equal(shouldThrottleOutbound("+393331112222", 1_000).throttled, false);
+assert.equal(recordOutbound("+393331112222", 1_000), 1);
+const tooSoon = shouldThrottleOutbound("+393331112222", 1_100);
+assert.equal(tooSoon.throttled, true, "two messages in the same second are a burst");
+assert.equal(tooSoon.reason, "gap");
+assert.equal(
+  shouldThrottleOutbound("+393331112222", 1_000 + GUARD_LIMITS.outboundMinGapMs).throttled,
+  false,
+  "after the minimum gap a new message is allowed",
+);
+assert.equal(
+  shouldThrottleOutbound("+393339998888", 1_100).throttled,
+  false,
+  "another recipient is independent",
+);
+
+// Per-minute cap: the ninth message in a minute is cancelled.
+resetGuardState();
+let pacedAt = 10_000;
+for (let index = 0; index < GUARD_LIMITS.outboundMaxPerMinute; index += 1) {
+  pacedAt += GUARD_LIMITS.outboundMinGapMs;
+  assert.equal(shouldThrottleOutbound("+393331112222", pacedAt).throttled, false, `send ${index} allowed`);
+  recordOutbound("+393331112222", pacedAt);
+}
+const perMinute = shouldThrottleOutbound("+393331112222", pacedAt + GUARD_LIMITS.outboundMinGapMs);
+assert.equal(perMinute.throttled, true);
+assert.equal(perMinute.reason, "minute");
+
+// Per-hour cap.
+resetGuardState();
+pacedAt = 100_000;
+for (let index = 0; index < GUARD_LIMITS.outboundMaxPerHour; index += 1) {
+  pacedAt += 61_000;
+  assert.equal(shouldThrottleOutbound("+393331112222", pacedAt).throttled, false);
+  recordOutbound("+393331112222", pacedAt);
+}
+const perHour = shouldThrottleOutbound("+393331112222", pacedAt + 61_000);
+assert.equal(perHour.throttled, true);
+assert.equal(perHour.reason, "hour");
+
+// A check without a delivery never fills the window: retries must pass.
+resetGuardState();
+assert.equal(shouldThrottleOutbound("+393331112222", 5_000).throttled, false);
+assert.equal(
+  shouldThrottleOutbound("+393331112222", 5_100).throttled,
+  false,
+  "only a delivered message counts",
+);
+resetGuardState();
 
 // Inbound: the first "1" passes, the next five identical copies are silent.
 resetGuardState();

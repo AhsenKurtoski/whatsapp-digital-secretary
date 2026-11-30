@@ -27,6 +27,8 @@ import config
 import contacts as contacts_history
 import lead_intel
 import memory
+import outbound_queue
+import outbound_safety
 
 MAX_MESSAGES = 80 if config.low_memory() else 200
 MAX_TEXT = 1500
@@ -213,35 +215,12 @@ def set_handoff(phone: str, active: bool, operator: str = "", base: Path | None 
     return {"handoff": profile.get("handoff", {}), "webhook": event}
 
 
-def send_message(
-    phone: str,
-    text: str,
-    operator: str = "",
-    base: Path | None = None,
-    command: str = "",
-) -> dict:
-    """Invia un messaggio WhatsApp come operatore umano.
+def deliver(target: str, body: str, command: str = "") -> dict:
+    """Invia davvero con OpenClaw, senza controlli di permesso o di ritmo.
 
-    Si può scrivere al cliente solo dopo aver preso il controllo (handoff):
-    così Gina non risponde in parallelo e il cliente non riceve due voci.
-    Il testo non viene loggato né salvato in chiaro: la memoria registra la
-    versione redatta, l'audit solo numero e operatore.
+    È il punto unico di consegna: lo usa `send_message` dopo i controlli e la
+    coda dei retry quando ritenta un messaggio già autorizzato.
     """
-    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
-    if not E164.fullmatch("+" + digits) and not E164.fullmatch(digits):
-        raise ValueError("numero non valido: usa il formato +39…")
-    body = str(text or "").strip()
-    if not body:
-        raise ValueError("scrivi un messaggio")
-    if len(body) > MAX_SEND:
-        raise ValueError(f"messaggio troppo lungo (max {MAX_SEND} caratteri)")
-    if any(ord(ch) < 32 and ch not in "\n\t" for ch in body):
-        raise ValueError("il messaggio contiene caratteri non consentiti")
-    target = "+" + digits
-    profile = memory.profile(target, base)
-    if not bool((profile.get("handoff") or {}).get("active")):
-        raise PermissionError("prendi prima il controllo della conversazione")
-
     cli = command or config.openclaw_cli()
     argv = [
         cli, "message", "send",
@@ -276,7 +255,73 @@ def send_message(
     message_id = str(
         payload.get("messageId") or payload.get("id") or payload.get("message_id") or ""
     )[:80]
+    return {
+        "ok": ok,
+        "message_id": message_id,
+        "error": "" if ok else (stderr.strip() or stdout.strip() or "invio non riuscito")[-300:],
+    }
+
+
+def send_message(
+    phone: str,
+    text: str,
+    operator: str = "",
+    base: Path | None = None,
+    command: str = "",
+) -> dict:
+    """Invia un messaggio WhatsApp come operatore umano.
+
+    Si può scrivere al cliente solo dopo aver preso il controllo (handoff):
+    così Gina non risponde in parallelo e il cliente non riceve due voci.
+    Il testo non viene loggato né salvato in chiaro: la memoria registra la
+    versione redatta, l'audit solo numero e operatore.
+    """
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    if not E164.fullmatch("+" + digits) and not E164.fullmatch(digits):
+        raise ValueError("numero non valido: usa il formato +39…")
+    body = str(text or "").strip()
+    if not body:
+        raise ValueError("scrivi un messaggio")
+    if len(body) > MAX_SEND:
+        raise ValueError(f"messaggio troppo lungo (max {MAX_SEND} caratteri)")
+    if any(ord(ch) < 32 and ch not in "\n\t" for ch in body):
+        raise ValueError("il messaggio contiene caratteri non consentiti")
+    target = "+" + digits
+    profile = memory.profile(target, base)
+    if not bool((profile.get("handoff") or {}).get("active")):
+        raise PermissionError("prendi prima il controllo della conversazione")
+
+    # Anti-ban: niente numeri sconosciuti, raffiche o ripetizioni. Il controllo
+    # non invia nulla e non scrive stato; il record avviene solo dopo il successo.
+    verdict = outbound_safety.check(target, body, kind="reply", base=base)
+    if not verdict["allowed"]:
+        return {
+            "ok": False,
+            "blocked": True,
+            "target": target,
+            "operator": str(operator or "")[:60],
+            "message_id": "",
+            "error": verdict["reason"],
+            "retry_after": verdict["retry_after_seconds"],
+        }
+
+    sent = deliver(target, body, command)
+    ok = sent["ok"]
+    message_id = sent["message_id"]
+    if not ok:
+        # Un invio fallito non sparisce: il watchdog lo ritenta dalla coda.
+        queued = outbound_queue.enqueue(target, body, sent["error"], base=base)
+        return {
+            "ok": False,
+            "blocked": False,
+            "target": target,
+            "operator": str(operator or "")[:60],
+            "message_id": "",
+            "error": sent["error"],
+            "queued": queued["queued"],
+        }
     if ok:
+        outbound_safety.record(target, body, base=base)
         memory.record(target, "assistant", body, base=base)
         try:
             import identity
@@ -286,10 +331,11 @@ def send_message(
             pass
     return {
         "ok": ok,
+        "blocked": False,
         "target": target,
         "operator": str(operator or "")[:60],
         "message_id": message_id,
-        "error": "" if ok else (stderr.strip() or stdout.strip() or "invio non riuscito")[-300:],
+        "error": "",
     }
 
 
@@ -376,12 +422,17 @@ def main() -> int:
     parser.add_argument("--operator", default="")
     parser.add_argument("--send", default="", help="numero a cui scrivere come operatore")
     parser.add_argument("--text", default="", help="testo del messaggio (con --send)")
+    parser.add_argument("--flush-queue", action="store_true",
+                        help="ritenta i messaggi WhatsApp non consegnati")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
         return 0
     try:
+        if args.flush_queue:
+            print(json.dumps(outbound_queue.flush(deliver), ensure_ascii=False, indent=2))
+            return 0
         if args.handoff:
             print(json.dumps(set_handoff(args.handoff, True, args.operator), ensure_ascii=False, indent=2))
             return 0
