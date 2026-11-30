@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import {
   GUARD_LIMITS,
+  classifyOutbound,
+  hasPendingInbound,
   isFailedAgentRun,
+  isStartupNotice,
+  markFallbackSent,
   markInboundAnswered,
   recordOutbound,
   releaseInboundForRecipient,
   releaseInboundForScope,
   resetGuardState,
+  shouldSendFallback,
   shouldSuppressDuplicate,
   shouldSuppressDuplicateInbound,
   shouldThrottleOutbound,
@@ -208,6 +213,81 @@ assert.equal(
   false,
   "the outbound window must expire",
 );
+
+// ── Fallback: il messaggio di cortesia non si spamma all'avvio ───────────────
+// Un banner del gateway non è una risposta a un cliente.
+resetGuardState();
+for (const notice of [
+  "OpenClaw gateway ready on port 3000",
+  "gateway started",
+  "WhatsApp connected",
+  "Scan the QR code to log in",
+  "[info] openclaw: listening on 127.0.0.1",
+]) {
+  assert.equal(isStartupNotice(notice), true, notice);
+  assert.equal(
+    classifyOutbound(notice, { recipient: "+393331112222", scope: "whatsapp:owner" }, 1_000).action,
+    "cancel",
+    `"${notice}" non deve partire`,
+  );
+}
+assert.equal(isStartupNotice("Ciao! Il tuo preventivo è pronto."), false);
+
+// Un nome di provider citato in una risposta normale non è un errore: prima
+// bastava la parola "openclaw" o "gemini" per sostituire tutto il testo.
+assert.equal(
+  classifyOutbound(
+    "Ho controllato su Gemini: il preventivo è corretto e parte con l'email.",
+    { recipient: "+393331112222", scope: "whatsapp:owner" },
+    1_000,
+  ).action,
+  "send",
+);
+
+// Un guasto tecnico senza nessun cliente in attesa non si manda a nessuno.
+const technicalError = "⚠️ The AI service returned 429 rate limit";
+assert.equal(hasPendingInbound({ scope: "whatsapp:owner" }, 1_000), false);
+const orphan = classifyOutbound(technicalError, { recipient: "+393331112222", scope: "whatsapp:owner" }, 1_000);
+assert.equal(orphan.action, "cancel", orphan);
+assert.equal(orphan.reason, "no_pending_inbound");
+
+// Con un cliente in attesa diventa una scusa, una sola volta ogni mezz'ora.
+resetGuardState();
+assert.equal(shouldSuppressDuplicateInbound(inbound("ciao"), 2_000), false);
+assert.equal(hasPendingInbound({ scope: "whatsapp:owner" }, 2_100), true);
+assert.equal(hasPendingInbound({ scope: "whatsapp:other" }, 2_100), false);
+assert.equal(hasPendingInbound({ scope: "whatsapp:owner" }, 2_000 + GUARD_LIMITS.inboundPendingWindowMs + 1), false);
+
+const firstFallback = classifyOutbound(technicalError, { recipient: "+393331112222", scope: "whatsapp:owner" }, 2_200);
+assert.equal(firstFallback.action, "fallback", firstFallback);
+assert.equal(shouldSendFallback("+393331112222", 2_200).allowed, true);
+assert.equal(markFallbackSent(firstFallback.key, 2_200), true);
+assert.equal(shouldSendFallback("+393331112222", 2_200 + 60_000).allowed, false, "una scusa ogni mezz'ora");
+
+// Un secondo errore nella stessa mezz'ora viene annullato, non ripetuto.
+assert.equal(shouldSuppressDuplicateInbound(inbound("retry"), 2_300), false);
+const second = classifyOutbound(technicalError, { recipient: "+393331112222", scope: "whatsapp:owner" }, 2_900);
+assert.equal(second.action, "cancel", second);
+assert.equal(second.reason, "fallback_cooldown");
+
+// Scaduto il cooldown e con un nuovo messaggio del cliente, si può rispondere.
+const afterCooldown = 2_200 + GUARD_LIMITS.fallbackCooldownMs;
+assert.equal(shouldSuppressDuplicateInbound(inbound("di nuovo"), afterCooldown), false);
+assert.equal(
+  classifyOutbound(technicalError, { recipient: "+393331112222", scope: "whatsapp:owner" }, afterCooldown + 100).action,
+  "fallback",
+);
+
+// Testo misto e lungo: contiene la risposta vera, quindi si annulla invece di
+// cancellarla con una frase fissa.
+resetGuardState();
+assert.equal(shouldSuppressDuplicateInbound(inbound("preventivo"), 5_000), false);
+const mixed = `Ciao Mario, ecco il preventivo richiesto: ${"dettaglio ".repeat(60)}provider error 429`;
+assert.ok(mixed.length > GUARD_LIMITS.mixedTechnicalLimit);
+const longVerdict = classifyOutbound(mixed, { recipient: "+393331112222", scope: "whatsapp:owner" }, 5_100);
+assert.equal(longVerdict.action, "cancel", longVerdict);
+assert.equal(longVerdict.reason, "mixed_technical");
+resetGuardState();
 
 console.log("secretary guard: OK");
 console.log(

@@ -92,6 +92,7 @@ explicit approval.
 | [`docs/PUBLISHING.md`](docs/PUBLISHING.md) | Release checklist and repository settings |
 | [`docs/WALKTHROUGH.md`](docs/WALKTHROUGH.md) | 60-second demo storyboard and recording kit |
 | [`SECURITY.md`](SECURITY.md) | Threat model, hardening, 2FA and sessions, audit chain |
+| [`docs/SECURITY-MODEL.md`](docs/SECURITY-MODEL.md) | Each attack (indirect injection, admin impersonation, forced approval, bursts) with the control, the test and the residual risk |
 
 ## Features
 
@@ -594,7 +595,7 @@ private keys. Never expose port 8787 to the public Internet.
 | Gmail fails | Re-authorize `gog` or activate the Apps Script bridge; check the dashboard Connectors tab |
 | Dashboard is slow | The status endpoint reads the watchdog snapshot; run `watchdog.py` once and check `watchdog_state.json` |
 | Gateway startup is slow | Large session stores and first-run maintenance can take minutes; keep the service running and avoid restart loops |
-| The bot says it cannot generate the PDF | The gateway does not see the tools: `openclaw mcp probe secretary --json` must list `request_quote`. Then `python3 ~/.openclaw/secretary/doctor.py --short` (check **Tool visibili al gateway**) and `systemctl --user restart openclaw-gateway` |
+| The bot says it cannot generate the PDF | This is an installation fault, not a bot limit. `openclaw mcp probe secretary --json` must list `request_quote` (the tool the persona calls is `secretary__request_quote`); then `python3 ~/.openclaw/secretary/doctor.py --short` (check **Tool visibili al gateway**) and `systemctl --user restart openclaw-gateway`. If it is still missing, re-run `bash scripts/install.sh`: do not work around it by telling the bot to invent a PDF |
 
 ## Roadmap
 

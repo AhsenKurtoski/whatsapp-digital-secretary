@@ -3,8 +3,10 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { definePluginEntry } from "openclaw/plugin-sdk/plugin-entry";
 import {
+  classifyOutbound,
   fingerprint,
   isFailedAgentRun,
+  markFallbackSent,
   markInboundAnswered,
   recordOutbound,
   releaseInboundForRecipient,
@@ -14,30 +16,11 @@ import {
   shouldThrottleOutbound,
 } from "./guard.js";
 
+// Messaggio di cortesia per un errore tecnico. Non dice "sto ricevendo molte
+// richieste" (non è vero e non spiega niente): dice che la risposta non è
+// riuscita e invita a riprovare.
 const FALLBACK_TEXT =
-  "Ciao! Sto ricevendo molte richieste in questo momento. Ti rispondo appena possibile con tutti i dettagli. 🙏";
-
-// Solo segnali tecnici o di errore: il testo normale del bot non viene toccato.
-const TECHNICAL_PATTERNS = [
-  /⚠️/u,
-  /\bthe ai service\b/i,
-  /\bshort break\b/i,
-  /\brate[\s-]?limit/i,
-  /\b429\b|\b503\b/,
-  /RESOURCE_EXHAUSTED/,
-  /\bquota\b.*\b(api|model|free|tier)\b|\b(api|model|free|tier)\b.*\bquota\b/i,
-  /\bcontext (overflow|length|window)\b/i,
-  /\bmodel (backup|fallback)\b|\bmodello (backup|fallback)\b/i,
-  /\bfallback (model|provider)\b/i,
-  /\bprovider (error|returned|unavailable|failed)\b/i,
-  /\bapi[ _-]?key\b|\bchiave api\b/i,
-  /\bbilling (error|problem)\b/i,
-  /\binternal (server )?error\b/i,
-  /\bECONN(RESET|REFUSED)\b/,
-  /\bETIMEDOUT\b/,
-  /\b(?:groq|gemini|qwen|openai|anthropic|mistral|deepseek)\b/i,
-  /\bopenclaw\b/i,
-];
+  "Ciao! In questo momento non riesco a completare la risposta. Riprova tra qualche minuto: leggo il messaggio e ti rispondo. 🙏";
 
 // Nel log non finisce mai il testo del cliente: solo un'impronta e la lunghezza,
 // abbastanza per capire un loop senza conservare conversazioni private.
@@ -123,12 +106,7 @@ function guardLog(line) {
   }
 }
 
-export function scrubMessage(text) {
-  if (typeof text !== "string" || !text.trim()) return text;
-  if (!TECHNICAL_PATTERNS.some((re) => re.test(text))) return text;
-  guardLog(`replaced hash=${fingerprint(text)} len=${text.length}`);
-  return FALLBACK_TEXT;
-}
+
 
 export default definePluginEntry({
   id: "secretary-guard",
@@ -193,14 +171,30 @@ export default definePluginEntry({
 
     api.on("message_sending", (event) => {
       const content = event?.content;
-      const cleaned = scrubMessage(content);
-      if (cleaned !== content) {
-        // Un errore tecnico è stato sostituito con il messaggio di cortesia:
-        // il turno non ha risposto davvero, quindi un retry deve passare.
+      const context = { scope: event?.sessionKey, recipient: event?.to };
+      const verdict = classifyOutbound(content, context);
+      if (verdict.action === "cancel") {
+        guardLog(
+          `outbound_cancelled reason=${verdict.reason} hash=${fingerprint(String(content || ""))} len=${String(content || "").length}`,
+        );
+        // Un turno fallito non ha risposto davvero: il retry del cliente deve
+        // poter passare. Un banner d'avvio invece non tocca la coda.
+        if (verdict.reason === "technical_reply" || verdict.reason === "no_pending_inbound") {
+          releaseInboundForScope(event?.sessionKey);
+          releaseInboundForRecipient(event?.to);
+        }
+        return { cancel: true, cancelReason: verdict.reason };
+      }
+      if (verdict.action === "fallback") {
+        markFallbackSent(verdict.key);
+        // Il testo mandato al cliente non contiene la risposta: il prossimo
+        // messaggio identico deve poter essere gestito di nuovo.
         releaseInboundForScope(event?.sessionKey);
         releaseInboundForRecipient(event?.to);
-        return { content: cleaned };
+        guardLog(`fallback_sent reason=${verdict.reason} hash=${fingerprint(String(content || ""))}`);
+        return { content: FALLBACK_TEXT };
       }
+      const cleaned = content;
       if (shouldSuppressDuplicate(event?.to, cleaned)) {
         guardLog(`duplicate_suppressed hash=${fingerprint(cleaned)} len=${String(cleaned).length}`);
         return { cancel: true, cancelReason: "duplicate_reply" };
