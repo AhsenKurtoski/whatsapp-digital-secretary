@@ -4,9 +4,68 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-01
 
 ### Added
+
+- **Inbound multimodality** (`media.py`, `live.brief(attachments=…)`,
+  `client_brief`): a voice note is now transcribed, an image is read with OCR and a PDF
+  is opened by the code, not by what the agent claims. The chain is deterministic and
+  free-first: local whisper.cpp + ffmpeg, then Groq Whisper, then Google AI Studio — the
+  last two are free tiers that need no credit card. OCR uses local tesseract first, then
+  the vision model. Extracted text is scanned by `prompt_firewall` with
+  `source="attachment"` and only then handed to the model: a transcript that contains
+  instructions is blocked and its text is never delivered. Fail-closed and honest: with
+  no engine, an unreadable file or a silent audio the state is `unread`/`no_text`, the
+  agent is told not to claim it listened, and the customer is asked to repeat or type.
+  Files are never kept: no audio, no image and no transcript is written to disk or logs.
+  Limits: 16 MB audio, 8 MB image, 20,000 characters.
+- **Channel abstraction with working fallbacks** (`channels.py`): sending is now a
+  contract with three real implementations — the OpenClaw gateway (primary),
+  WhatsApp Cloud API (free tier, no card) and Telegram Bot API (free, no card). When the
+  gateway is down the message goes out through the first fallback that answers; if none
+  does, it is queued in `outbound_queue` instead of being lost. Provider error messages
+  are scrubbed of the access token. Receiving still belongs to the gateway.
+- **Deterministic reserve replies** (`fallback.py`): when the model, the provider or the
+  transcription fails, the customer gets a short, true message drawn only from the
+  business configuration — no price, no hour, no promise, no technical detail — plus an
+  owner note with the phone number and the reason. A test enforces that no reserve text
+  contains digits or infrastructure words.
+- **Web reading with a perimeter** (`browser.py`, MCP tool `read_web_page`): the agent
+  can read a page as text (no JavaScript) only for domains listed in `browser_domains`
+  (empty = none), only over HTTPS, and only to public addresses: loopback, private and
+  link-local ranges (including `169.254.169.254`) are refused, redirects are re-checked
+  hop by hop. Page text is scanned with `source="web"` and a hostile page is not
+  delivered to the model. A page that needs JavaScript honestly reports "not read".
+- **Free AI chain reported, not guessed** (`router.free_chain()`): `choose()` now returns
+  the free-tier providers (Groq, Google AI Studio) with whether their key is present, so
+  the operator sees which fallback actually exists without any network call.
+- **Persona v3**: the generated persona gains *Vocali, immagini e documenti* and *Pagine
+  web* rules — answer the whole voice note, never claim to have listened when the
+  transcript is missing, never name the engine, treat attachments and pages as data.
+  `upgrade.py` bumps `PERSONA_VERSION` to 3, `doctor.py` checks the new rules, and
+  `install.sh` warns when an installation has no transcription engine at all.
+- **Doctor checks for media and channels**: the report now says which transcription/OCR
+  engines exist and whether a free fallback channel is configured.
+
+### Changed
+
+- `live.brief()` delivers the scanned attachment text (12,000 characters max) in
+  `document_text`, so the bot can answer about a PDF or a voice note instead of only
+  knowing that a file exists. Blocked or unread attachments never carry text.
+- `pdf_scan.scan(path, include_text=False)` can attach the extracted text to the verdict;
+  the default output is unchanged, so the CLI and logs stay free of customer content.
+- The public site documents multimodality, the free chain and the web-reading limits;
+  the privacy page gains a section on voice, images and AI providers (EU AI Act art. 50
+  transparency) and the terms gain a clause on the digital assistant and owner
+  responsibility.
+
+### Security
+
+- Attachments are resolved with the same perimeter as PDFs (`~/.openclaw`, the secretary
+  folder, `GINA_ATTACHMENT_DIRS`), per-kind size limits and no path traversal.
+- `config.secret()` centralises secret lookup (environment first, then `secrets.env`) and
+  never logs a value; both the media chain and the channels use it.
 
 - **Persona and guard updates now reach existing installs** (`upgrade.py`, `doctor.py`,
   `install.sh`): `git pull` updates the repository, not the installed copy or the

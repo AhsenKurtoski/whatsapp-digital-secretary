@@ -39,7 +39,7 @@ from pathlib import Path
 
 # Va incrementato quando cambia una regola della persona. Un test verifica che
 # coincida con il marcatore in persona_template.md.
-PERSONA_VERSION = 2
+PERSONA_VERSION = 3
 PERSONA_MARKER = re.compile(r"persona-version:\s*(\d+)")
 RECORD_NAME = "versions.json"
 SCHEMA = 1
@@ -49,6 +49,10 @@ SCHEMA = 1
 COMPONENTS = (
     "prompt_firewall.py",
     "pdf_scan.py",
+    "media.py",
+    "channels.py",
+    "fallback.py",
+    "browser.py",
     "live.py",
     "approval_mcp.py",
     "gdpr.py",

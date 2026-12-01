@@ -32,6 +32,17 @@ DEFAULT_MODELS = {
     "groq": "groq/llama-3.3-70b-versatile",
     "gemini": "google/gemini-2.5-flash",
 }
+
+# Fornitori con piano gratuito che non richiedono una carta di credito: sono
+# la catena di riserva quando il primario non risponde o finisce la quota.
+# `free_chain()` dice quali sono davvero disponibili su questa macchina, senza
+# fare rete e senza stampare chiavi.
+FREE_TIERS = (
+    {"provider": "groq", "key": "GROQ_API_KEY", "model": DEFAULT_MODELS["groq"],
+     "note": "piano gratuito con limiti al minuto; nessuna carta di credito"},
+    {"provider": "gemini", "key": "GEMINI_API_KEY", "model": DEFAULT_MODELS["gemini"],
+     "note": "Google AI Studio, piano gratuito; nessuna carta di credito"},
+)
 # Oltre questa soglia di conversazioni attive si privilegia la latenza.
 HIGH_LOAD = 5
 
@@ -60,6 +71,14 @@ def _penalty(row: dict) -> float:
         penalty += 25.0
     penalty += float(row.get("ratio") or 0.0) * 30.0
     return penalty
+
+
+def free_chain() -> list[dict]:
+    """Catena dei fornitori gratuiti (senza carta) e se la chiave è presente."""
+    return [
+        {**item, "configured": bool(config.secret(item["key"]))}
+        for item in FREE_TIERS
+    ]
 
 
 def rank(load: int = 0, base: Path | None = None) -> list[dict]:
@@ -117,6 +136,7 @@ def choose(load: int = 0, base: Path | None = None, lang: str = "it") -> dict:
         "provider": primary["provider"],
         "fallbacks": fallbacks,
         "ranking": rows,
+        "free_chain": free_chain(),
         "reasons": reasons,
         "high_load": int(load or 0) >= HIGH_LOAD,
     }
@@ -152,6 +172,11 @@ def self_test() -> None:
             fast = choose(load=0, base=base)
             assert fast["provider"] == "groq", fast["ranking"]
             assert fast["fallbacks"], fast
+            # Catena gratuita: riportata sempre, senza mai mostrare le chiavi.
+            assert len(fast["free_chain"]) == len(FREE_TIERS), fast
+            assert all("key" in row and "configured" in row for row in fast["free_chain"])
+            assert all(str(row["key"]).isupper() for row in fast["free_chain"])
+            assert "API_KEY" in str(fast["free_chain"])
 
             # Gemini prende 429: Groq deve restare davanti anche se più lento.
             for _ in range(3):
