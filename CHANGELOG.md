@@ -8,6 +8,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **One command for the phone test** (`phone_check.py`): the guide asked for three
+  commands in three files plus `systemctl`/`journalctl`, which do not exist on Windows.
+  `python3 phone_check.py` now reports folder, system, channel, available engines and
+  exactly what is missing (with the path of `secrets.env`), without network and without
+  printing a secret value; `python3 phone_check.py FILE` reads a real file through the
+  same chain. Exit code `0` only when voice, photo and PDF are readable. It also names
+  the WSL/`wsl -e` path when it runs on Windows.
 - **Inbound multimodality** (`media.py`, `live.brief(attachments=…)`,
   `client_brief`): a voice note is now transcribed, an image is read with OCR and a PDF
   is opened by the code, not by what the agent claims. The chain is deterministic and
