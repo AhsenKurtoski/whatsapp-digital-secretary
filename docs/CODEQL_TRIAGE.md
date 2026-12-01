@@ -14,7 +14,8 @@ Regole:
 - **Solo test** = il codice segnalato vive nella suite di test, non nel runtime.
 
 Aggiornare questa tabella quando si chiude o si apre un alert. La revisione è
-riferita al commit `acd6261` (main) e allo stato degli alert al 26/11/2026.
+riferita al commit `acd6261` (main) e allo stato degli alert al 26/11/2026;
+righe #27 e #28 riviste il 01/12/2026 sul branch `feat/phone-check`.
 
 ## Corretti
 
@@ -30,6 +31,7 @@ riferita al commit `acd6261` (main) e allo stato degli alert al 26/11/2026.
 | #19 | `py/command-line-injection` | `dashboard.py:196` | `run(cmd: list[str])` è un helper generico; i chiamanti passano solo liste di letterali (`systemctl`, `python3`, percorsi interni). Nessuna shell, nessun input utente nella posizione del comando. |
 | #8, #9 | `py/clear-text-logging-sensitive-data` | `healthcheck.py:1426`, `1428` | L'output contiene `status`, `label` e `detail` ("token presente", permessi). Il campo `token` nella struttura è **metadato**, non il valore del token: il docstring del modulo dice "non stampa mai token, chiavi o contenuti dei clienti". |
 | #10 | `py/clear-text-logging-sensitive-data` | `setup.py:197` | Stampa il **percorso** di `secrets.env` ("Segreti: …"), non il contenuto. |
+| #27, #28 | `py/clear-text-logging-sensitive-data` | `phone_check.py:247`, `249` | `render()` e `--json` stampano solo etichette costanti `ok`/`manca` (decise da `_label`), il **percorso** di `secrets.env` e il nome del canale: nessun valore letto da `secrets.env` raggiunge `print`. La taint analysis segue il controllo (`media.providers()` legge le chiavi per dire se ci sono), ma il dato stampato è un letterale scelto dal ramo. Test: `tests/test_phone_check.py` → `test_collect_never_exposes_secret_values`. |
 | #12 | `py/polynomial-redos` | `lead_intel.py:93` | `redact()` fa `str(text)[:MAX_TEXT]` **prima** di ogni regex. |
 | #13 | `py/polynomial-redos` | `lead_intel.py:149` | `classify()` tronca a `MAX_TEXT` prima delle regex e `_scam()` ora tronca a sua volta (difesa in profondità). |
 | #14, #15 | `py/polynomial-redos` | `live.py:129` | `is_generic()` esce con `len(answer) > MAX_ANSWER` prima di `PERSONAL_RE.search`. |
