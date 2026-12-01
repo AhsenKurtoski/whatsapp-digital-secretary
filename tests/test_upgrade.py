@@ -60,7 +60,9 @@ class UpgradeTests(unittest.TestCase):
             (repo / upgrade.GUARD_DIR).mkdir(parents=True)
             (base / upgrade.GUARD_DIR).mkdir(parents=True)
             workspace.mkdir()
-            (repo / "persona_template.md").write_text("<!-- persona-version: 2 -->\n")
+            (repo / "persona_template.md").write_text(
+                f"<!-- persona-version: {upgrade.PERSONA_VERSION} -->\n", encoding="utf-8"
+            )
             for name in upgrade.COMPONENTS:
                 (repo / name).write_text(f"nuovo {name}\n", encoding="utf-8")
                 (base / name).write_text(f"vecchio {name}\n", encoding="utf-8")
@@ -88,7 +90,9 @@ class UpgradeTests(unittest.TestCase):
                 (base / name).write_bytes((repo / name).read_bytes())
             for name in upgrade.GUARD_FILES:
                 (base / upgrade.GUARD_DIR / name).write_bytes((repo / upgrade.GUARD_DIR / name).read_bytes())
-            (workspace / "AGENTS.md").write_text("<!-- persona-version: 2 -->\n", encoding="utf-8")
+            (workspace / "AGENTS.md").write_text(
+                f"<!-- persona-version: {upgrade.PERSONA_VERSION} -->\n", encoding="utf-8"
+            )
             fresh = upgrade.status(base=base, workspace=workspace, repo=repo)
             self.assertTrue(fresh["ok"], fresh)
             self.assertEqual(fresh["outdated"], [])

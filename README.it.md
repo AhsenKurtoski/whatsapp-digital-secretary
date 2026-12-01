@@ -33,7 +33,7 @@ senza il tuo via libera. Sito pubblico: <https://gina-secretary.vercel.app>.
 
 | | |
 |---|---|
-| **Versione** | [v1.4.0](CHANGELOG.md) (`pyproject.toml`) — Gina platform: intelligence, ruoli, GDPR, backup |
+| **Versione** | [v1.5.0](CHANGELOG.md) (`pyproject.toml`) — multimodalità in ingresso, riserve, lettura web |
 | **CI su `main`** | [Tutti i controlli verdi](https://github.com/AhsenKurtoski/whatsapp-digital-secretary/actions/workflows/ci.yml) (ultima verifica 20 nov 2026): test unitari, tutti i self-test Python, test di consegna email, handler del bridge Apps Script, sintassi degli script shell |
 | **Python** | 3.11, 3.12, 3.13 e 3.14, tutte coperte dalla CI |
 | **Piattaforme** | Linux o WSL2 con systemd utente (nessun Docker richiesto) |
@@ -200,6 +200,80 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
   approvazioni, disco e avvio Windows. Manda un avviso WhatsApp senza spam quando un
   token scade o un servizio si blocca, e mostra il report completo nella dashboard.
 
+## Vocali, immagini, PDF e riserve (v1.5)
+
+Un vocale non è un allegato da ignorare. `media.py` apre il file, lo trascrive o ne legge
+il testo **prima** che il modello lo veda, e passa il risultato dal firewall come
+contenuto non fidato. Il testo verificato arriva al modello, così la risposta parla del
+contenuto; quello bloccato o non letto non arriva mai.
+
+### Motori: gratuiti, senza carta di credito
+
+| Tipo | Motore | Costo | Carta | Come si attiva |
+| --- | --- | --- | --- | --- |
+| Audio | whisper.cpp + ffmpeg (locale) | gratis, nessuna rete | no | `GINA_WHISPER_BIN`, `GINA_WHISPER_MODEL` |
+| Audio | Groq Whisper (`whisper-large-v3-turbo`) | piano gratuito | no | `GROQ_API_KEY` |
+| Audio | Google AI Studio (`gemini-2.5-flash`) | piano gratuito | no | `GEMINI_API_KEY` |
+| Immagini | tesseract (locale) | gratis | no | `apt install tesseract-ocr tesseract-ocr-ita` |
+| Immagini | Google AI Studio (visione) | piano gratuito | no | `GEMINI_API_KEY` |
+
+L'ordine è deterministico: prima il motore locale, poi i fornitori. `python3 media.py
+--engines` dice cosa è disponibile su quella macchina, `python3 doctor.py` lo riporta nel
+controllo «Vocali e immagini». I limiti dei piani gratuiti cambiano nel tempo: la pagina
+del fornitore è la fonte.
+
+```bash
+# sola trascrizione, senza rete
+export GINA_WHISPER_BIN=/usr/local/bin/whisper-cli
+export GINA_WHISPER_MODEL=$HOME/models/ggml-small.bin
+
+# oppure una chiave gratuita, senza carta
+export GROQ_API_KEY=...      # console.groq.com
+export GEMINI_API_KEY=...    # aistudio.google.com
+```
+
+### Quando non riesce, lo dice
+
+Nessun motore, file cifrato, audio muto o immagine illeggibile producono lo stato
+`unread`/`no_text`: la persona del bot riceve l'istruzione di **non** dire di aver
+ascoltato, e `fallback.py` prepara una risposta breve ("mandami due righe, così non perdo
+il dettaglio") insieme a una nota per il titolare con numero e motivo. Nessun contenuto
+inventato, nessun file salvato: audio, immagini e trascrizioni non vengono scritti su
+disco né nei log.
+
+### Canali di riserva
+
+`channels.py` astrae l'invio: gateway OpenClaw (primario), API Cloud di WhatsApp (livello
+gratuito, senza carta) e Telegram Bot API (gratuita, senza carta). Se il gateway non
+risponde, il messaggio esce dal primo canale che funziona; se nessuno funziona finisce
+nella coda persistente e non si perde.
+
+```bash
+python3 channels.py --status          # cosa è configurato, canale attivo
+export TELEGRAM_BOT_TOKEN=...         # riserva gratuita, nessuna carta
+export WHATSAPP_TOKEN=... WHATSAPP_PHONE_NUMBER_ID=...   # Cloud API di Meta
+```
+
+La ricezione resta al gateway: questo modulo non apre sessioni WhatsApp.
+
+### Lettura web
+
+Il tool `secretary__read_web_page` legge il testo di una pagina (niente JavaScript) solo
+per i domini in `browser_domains`, solo in HTTPS, solo verso indirizzi pubblici. Loopback,
+reti private e link-local sono rifiutati, redirect compresi. Il testo passa dal firewall
+con provenienza `web`: una pagina che contiene istruzioni non viene consegnata al modello.
+
+```json
+{ "browser_domains": ["tuosito.it", "www.tuosito.it"] }
+```
+
+### Limiti dichiarati
+
+- Il firewall è euristico: ferma le formule note, non ogni attacco possibile.
+- La lettura web non esegue JavaScript: una pagina costruita lato client può risultare vuota.
+- La trascrizione dipende dai motori: la precisione di whisper.cpp o Groq non è garantita
+  al 100%, e il bot non deve mai presentare un riassunto come trascrizione letterale.
+
 ## Architettura
 
 ```text
@@ -310,7 +384,7 @@ repository:
 cd ~/whatsapp-digital-secretary
 git status --short          # deve essere vuoto; salva o metti da parte le modifiche
 git pull --ff-only
-grep '^version' pyproject.toml   # per questa release: 1.4.0
+grep '^version' pyproject.toml   # per questa release: 1.5.0
 bash scripts/install.sh
 python3 doctor.py
 ```

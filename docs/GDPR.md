@@ -42,6 +42,29 @@ Il provider AI riceve il testo necessario a generare la risposta. Non viene usat
 da questo progetto per addestrare modelli, ma **leggi i termini del provider**:
 per dati molto sensibili disattiva il provider o usa un modello locale.
 
+## Vocali, immagini e trascrizioni (v1.5)
+
+- **Cosa si tratta**: il file audio o immagine in ingresso, il testo trascritto o letto con
+  OCR, e il verdetto del firewall. Il file non viene conservato dal software: serve alla
+  richiesta e viene rilasciato.
+- **Dove finisce**: in memoria per costruire la risposta. Se il motore è locale
+  (whisper.cpp, tesseract) nessun dato esce dalla macchina; se è un fornitore configurato
+  (Groq, Google AI Studio) il file viene inviato a quel fornitore per la sola richiesta.
+- **Base giuridica**: esecuzione di un contratto o misure precontrattuali (art. 6.1.b) per
+  la richiesta del cliente; consenso o legittimo interesse per i dati accessori, come già
+  documentato per la chat.
+- **Retention**: nessuna copia del file; il testo non viene salvato su disco. Restano solo i
+  fatti che il cliente conferma e che il titolare sceglie di ricordare, soggetti alla
+  retention della memoria descritta sotto. La cancellazione (`gdpr.py`) copre anche quei
+  fatti.
+- **Informativa**: il titolare deve dire ai clienti che i vocali vengono trascritti e che
+  possono essere elaborati da un fornitore AI. La pagina pubblica del progetto lo dichiara
+  (privacy, sezione 9); il titolare resta responsabile della propria informativa.
+- **Trasparenza AI**: il bot si presenta come assistente digitale (Regolamento UE sull'IA,
+  art. 50). Non deve essere presentato ai clienti come una persona.
+- **Sub-responsabili**: se si usa un fornitore di trascrizione, va aggiunto all'elenco dei
+  sub-responsabili del titolare con il Paese di trattamento e le garanzie contrattuali.
+
 ## Retention
 
 - Predefinita: **180 giorni** (`data_retention_days` in `config.json`).

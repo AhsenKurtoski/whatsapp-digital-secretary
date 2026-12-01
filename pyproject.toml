@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gina-whatsapp-secretary"
-version = "1.4.0"
+version = "1.5.0"
 description = "Segreteria WhatsApp self-hosted con approvazioni, preventivi PDF e dashboard privata"
 requires-python = ">=3.11"
 readme = "README.md"
@@ -37,7 +37,7 @@ source = [
   "stats", "conversations", "gdpr", "backup", "live", "setup_wizard",
   "approval_store", "gateway_policy", "quote_pdf", "config", "remote_access",
   "site_build", "seo_audit", "outbound_safety", "outbound_queue", "prompt_firewall",
-  "pdf_scan", "upgrade",
+  "pdf_scan", "upgrade", "media", "channels", "fallback", "browser",
 ]
 omit = ["*/tests/*"]
 

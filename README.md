@@ -37,7 +37,7 @@ quotes, and sends nothing without your go-ahead. Public site:
 
 | | |
 |---|---|
-| **Version** | [v1.4.0](CHANGELOG.md) (`pyproject.toml`) — Gina platform: intelligence, roles, GDPR, backups |
+| **Version** | [v1.5.0](CHANGELOG.md) (`pyproject.toml`) — inbound multimodality, fallbacks, web reading |
 | **CI on `main`** | [All checks passing](https://github.com/AhsenKurtoski/whatsapp-digital-secretary/actions/workflows/ci.yml) (last verified 20 Nov 2026): unit tests, every Python self-test, email delivery tests, Apps Script bridge handlers, shell syntax |
 | **Python** | 3.11, 3.12, 3.13 and 3.14, all covered by CI |
 | **Platform** | Linux or WSL2 with systemd user services (no Docker required) |
@@ -202,6 +202,57 @@ explicit approval.
   gateway, WhatsApp, dashboard, timers, Google OAuth/bridge, MCP, AI keys, approvals,
   disk and Windows autostart. It sends a deduplicated WhatsApp alert to the owner when
   a token expires or a service breaks, and shows the full report in the dashboard.
+
+## Voice notes, images, PDFs and fallbacks (v1.5)
+
+A voice note is not an attachment to ignore. `media.py` opens the file, transcribes it or
+reads its text **before** the model sees it, then runs it through the firewall as
+untrusted content. Verified text reaches the model, so the reply is about the actual
+content; blocked or unread content never does.
+
+### Engines: free, no credit card
+
+| Kind | Engine | Cost | Card | How to enable |
+| --- | --- | --- | --- | --- |
+| Audio | whisper.cpp + ffmpeg (local) | free, no network | no | `GINA_WHISPER_BIN`, `GINA_WHISPER_MODEL` |
+| Audio | Groq Whisper (`whisper-large-v3-turbo`) | free tier | no | `GROQ_API_KEY` |
+| Audio | Google AI Studio (`gemini-2.5-flash`) | free tier | no | `GEMINI_API_KEY` |
+| Images | tesseract (local) | free | no | `apt install tesseract-ocr tesseract-ocr-ita` |
+| Images | Google AI Studio (vision) | free tier | no | `GEMINI_API_KEY` |
+
+The order is deterministic: local engine first, then providers. `python3 media.py
+--engines` reports what this machine can do and `python3 doctor.py` shows it in the
+*Vocali e immagini* check. Free-tier limits change over time: the provider page is the
+source.
+
+### When it fails, it says so
+
+No engine, an encrypted file, silent audio or an unreadable image produce
+`unread`/`no_text`: the persona is told **not** to claim it listened, and `fallback.py`
+prepares a short honest reply ("write two lines so I don't miss anything") plus an owner
+note with the number and the reason. Nothing invented, nothing stored: audio, images and
+transcripts are never written to disk or logs.
+
+### Fallback channels
+
+`channels.py` abstracts sending: OpenClaw gateway (primary), WhatsApp Cloud API (free
+tier, no card) and Telegram Bot API (free, no card). If the gateway is down the message
+goes out through the first channel that works; if none does it is queued persistently
+instead of being lost. Receiving still belongs to the gateway.
+
+### Web reading
+
+The `secretary__read_web_page` tool reads page text (no JavaScript) only for domains in
+`browser_domains`, only over HTTPS, only to public addresses. Loopback, private and
+link-local ranges are refused, redirects included. Text is scanned with a `web`
+provenance: a hostile page is not delivered to the model.
+
+### Declared limits
+
+- The firewall is heuristic: it stops known patterns, not every possible attack.
+- Web reading does not execute JavaScript: a client-rendered page may come back empty.
+- Transcription depends on the engine: whisper.cpp or Groq accuracy is not guaranteed,
+  and the bot must never present a summary as a verbatim transcript.
 
 ## Architecture
 
