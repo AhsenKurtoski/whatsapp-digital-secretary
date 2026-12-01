@@ -25,6 +25,9 @@ $COVERAGE run -m unittest discover -s tests
 
 # I self-test coprono i percorsi CLI e le validazioni: misurarli è parte della
 # copertura reale, non un artificio (ogni self-test fa asserzioni vere).
+# Un self-test che fallisce però NON viene ignorato: senza quel codice la misura
+# non è attendibile, quindi lo script si ferma e dice quale modulo correggere.
+failed_modules=()
 for module in lead_intel memory cache identity quotas router webhooks stats \
               conversations gdpr backup live setup_wizard gateway_policy approval_store \
               quote_pdf remote_access config site_build seo_audit link_check \
@@ -33,9 +36,22 @@ for module in lead_intel memory cache identity quotas router webhooks stats \
               media channels fallback browser; do
   if [ -f "$module.py" ]; then
     # shellcheck disable=SC2086
-    $COVERAGE run --append "$module.py" --self-test >/dev/null 2>&1 || true
+    if ! $COVERAGE run --append "$module.py" --self-test >/dev/null 2>&1; then
+      failed_modules+=("$module")
+    fi
   fi
 done
 
+if [ "${#failed_modules[@]}" -gt 0 ]; then
+  echo "Self-test falliti durante la misura: ${failed_modules[*]}" >&2
+  echo "La copertura non è attendibile finché restano rotti." >&2
+  for module in "${failed_modules[@]}"; do
+    echo "  → python3 $module.py --self-test" >&2
+  done
+  exit 1
+fi
+
+# Due decimali: con la sola precisione intera un 85,54% verrebbe stampato come
+# "86%" e la soglia passerebbe per arrotondamento. La soglia non cambia.
 # shellcheck disable=SC2086
-$COVERAGE report --fail-under=86
+$COVERAGE report --precision=2 --fail-under=86

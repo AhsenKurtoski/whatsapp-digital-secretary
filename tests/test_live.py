@@ -353,6 +353,11 @@ class LiveAttachmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             _handle_tool("client_brief", {"message": "ciao", "attachments": [str(outside)]})
 
+    def test_guidance_follows_the_intent(self):
+        self.assertIn("due orari", live.guidance({"intent": "appointment"})[0])
+        self.assertIn("problema", live.guidance({"intent": "support"})[0])
+        self.assertEqual(live.guidance({"intent": "altro"}), [])
+
 
 if __name__ == "__main__":
     unittest.main()
