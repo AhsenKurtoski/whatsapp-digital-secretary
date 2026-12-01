@@ -293,6 +293,71 @@ class ChannelTests(unittest.TestCase):
         self.assertEqual(data, {})
         self.assertIn("502", message)
 
+    def test_openclaw_sender_error_is_reported(self):
+        from unittest import mock
+
+        import conversations
+
+        path = self.fake_cli("#!/bin/sh\nexit 0\n")
+        os.environ["OPENCLAW_CLI"] = str(path)
+        with mock.patch.object(conversations, "deliver", side_effect=RuntimeError("gateway muto")):
+            result = channels.send_text("+393331112222", "Ciao", "openclaw")
+        self.assertFalse(result["ok"])
+        self.assertIn("gateway muto", result["error"])
+
+
+class ChannelCliTests(unittest.TestCase):
+    """La CLI chiamata in processo, così i rami di stampa sono misurati."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="channels-cli-"))
+        self.saved_base = config.BASE
+        self.saved_config = config.DEFAULT_CONFIG_PATH
+        config.BASE = self.tmp
+        config.DEFAULT_CONFIG_PATH = self.tmp / "config.json"
+        config.DEFAULT_CONFIG_PATH.write_text(json.dumps({"channel": "openclaw"}), encoding="utf-8")
+
+    def tearDown(self):
+        config.BASE = self.saved_base
+        config.DEFAULT_CONFIG_PATH = self.saved_config
+
+    def test_status_and_unknown_channel(self):
+        import contextlib
+        import io
+        import sys as _sys
+        from unittest import mock
+
+        out = io.StringIO()
+        with mock.patch.object(_sys, "argv", ["channels.py", "--status"]), contextlib.redirect_stdout(out):
+            self.assertEqual(channels.main(), 0)
+        self.assertIn("whatsapp_cloud", out.getvalue())
+        with mock.patch.object(_sys, "argv", ["channels.py", "--send", "+393331112222", "Ciao", "--channel", "sconosciuto"]):
+            self.assertEqual(channels.main(), 1)
+
+    def test_sender_input_errors_are_explicit(self):
+        os.environ["TELEGRAM_BOT_TOKEN"] = "123:bot"
+        empty_chat = channels._send_telegram("", "Ciao")
+        self.assertFalse(empty_chat["ok"])
+        self.assertIn("chat_id", empty_chat["error"])
+        os.environ.pop("WHATSAPP_PHONE_NUMBER_ID", None)
+        missing_phone = channels._send_whatsapp_cloud("+393331112222", "Ciao")
+        self.assertFalse(missing_phone["ok"])
+        os.environ["WHATSAPP_TOKEN"] = "test-token"
+        os.environ["WHATSAPP_PHONE_NUMBER_ID"] = "123456"
+        invalid_number = channels._send_whatsapp_cloud("12", "Ciao")
+        self.assertFalse(invalid_number["ok"])
+        self.assertIn("non valido", invalid_number["error"])
+
+    def test_queue_failure_does_not_lose_the_error(self):
+        from unittest import mock
+
+        os.environ.pop("TELEGRAM_BOT_TOKEN", None)
+        with mock.patch.object(outbound_queue, "enqueue", side_effect=RuntimeError("disco pieno")):
+            report = channels.send_with_fallback("+393331112222", "Ciao", ["telegram"])
+        self.assertFalse(report["ok"])
+        self.assertFalse(report["queued"])
+        self.assertIn("telegram", report["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

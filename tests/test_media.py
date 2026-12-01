@@ -534,6 +534,11 @@ class MediaTests(unittest.TestCase):
         self.assertFalse(verdict["blocked"])
         self.assertEqual(verdict["text"], "")
 
+    def test_google_alias_supplies_the_gemini_key(self):
+        os.environ.pop("GEMINI_API_KEY", None)
+        os.environ["GOOGLE_API_KEY"] = "chiave-google"
+        self.assertEqual(media._secret("GEMINI_API_KEY"), "chiave-google")
+
 
 if __name__ == "__main__":
     unittest.main()

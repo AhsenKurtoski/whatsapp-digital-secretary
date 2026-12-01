@@ -50,6 +50,10 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- **Coverage gate**: `scripts/coverage.sh` no longer swallows a failing self-test
+  (`|| true` removed): if a module self-test breaks, the gate stops and names it
+  instead of quietly measuring less. The report now uses two decimals so a value
+  like 85.54% cannot pass as "86%"; the threshold itself is unchanged at 86%.
 - `live.brief()` delivers the scanned attachment text (12,000 characters max) in
   `document_text`, so the bot can answer about a PDF or a voice note instead of only
   knowing that a file exists. Blocked or unread attachments never carry text.

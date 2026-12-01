@@ -3,19 +3,52 @@
 La capacità è volutamente limitata: solo testo, solo domini consentiti, solo
 HTTPS pubblico. Questi test dimostrano i rifiuti, che sono la parte che conta.
 """
+import io
 import json
 import os
 import tempfile
 import threading
 import unittest
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import support  # noqa: F401
 
 import browser
 import config
 
+
+class _FakeResponse:
+    """Risposta HTTP minima: status, URL, header e corpo già pronti."""
+
+    def __init__(self, body: bytes, status: int = 200, content_type: str = "text/html; charset=utf-8"):
+        self.status = status
+        self._body = body
+        self.headers = {"Content-Type": content_type}
+
+    def geturl(self) -> str:
+        return "https://example.com/finale"
+
+    def read(self, limit: int = -1) -> bytes:
+        return self._body if limit < 0 else self._body[:limit]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class _FakeOpener:
+    def __init__(self, outcome):
+        self.outcome = outcome
+
+    def open(self, request, timeout=None):
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
 
 class _Site(BaseHTTPRequestHandler):
     def log_message(self, *args):
@@ -239,6 +272,72 @@ class BrowserTests(unittest.TestCase):
         with mock.patch.object(_sys, "argv", ["browser.py", "--domains"]), contextlib.redirect_stdout(out):
             self.assertEqual(browser.main(), 0)
         self.assertIn("example.com", out.getvalue())
+
+    def test_public_address_refuses_private_and_unresolvable_hosts(self):
+        ok, error = browser._public_address("127.0.0.1")
+        self.assertFalse(ok)
+        self.assertIn("non pubblico", error)
+        ok, error = browser._public_address("dominio-inesistente.invalid")
+        self.assertFalse(ok)
+        self.assertIn("non risolvibile", error)
+
+    def test_fetch_reports_a_non_textual_content_type(self):
+        response = _FakeResponse(b"%PDF-1.4", content_type="application/pdf")
+        with mock.patch.object(browser, "check_url", return_value=(True, "")), \
+                mock.patch.object(browser.urllib.request, "build_opener", return_value=_FakeOpener(response)):
+            page = browser.fetch("https://example.com/file.pdf")
+        self.assertFalse(page["ok"])
+        self.assertIn("contenuto non testuale", page["error"])
+
+    def test_fetch_reports_http_errors_and_network_failures(self):
+        error = urllib.error.HTTPError("https://example.com/", 403, "vietato", {}, io.BytesIO(b""))
+        with mock.patch.object(browser, "check_url", return_value=(True, "")), \
+                mock.patch.object(browser.urllib.request, "build_opener", return_value=_FakeOpener(error)):
+            page = browser.fetch("https://example.com/")
+        self.assertFalse(page["ok"])
+        self.assertIn("HTTP 403", page["error"])
+        with mock.patch.object(browser, "check_url", return_value=(True, "")), \
+                mock.patch.object(browser.urllib.request, "build_opener", return_value=_FakeOpener(urllib.error.URLError("rete giù"))):
+            page = browser.fetch("https://example.com/")
+        self.assertFalse(page["ok"])
+        self.assertIn("lettura non riuscita", page["error"])
+
+    def test_fetch_truncates_and_survives_an_unknown_charset(self):
+        body = b"<html><head><title>Titolo</title></head><body>" + b"parola " * 40 + b"</body></html>"
+        response = _FakeResponse(body, content_type="text/html; charset=x-sconosciuto")
+        with mock.patch.object(browser, "check_url", return_value=(True, "")), \
+                mock.patch.object(browser.urllib.request, "build_opener", return_value=_FakeOpener(response)), \
+                mock.patch.object(browser, "MAX_TEXT", 10):
+            page = browser.fetch("https://example.com/")
+        self.assertTrue(page["ok"], page)
+        self.assertTrue(page["truncated"])
+        self.assertEqual(len(page["text"]), 10)
+        self.assertEqual(page["title"], "Titolo")
+
+    def test_public_address_covers_every_resolution_outcome(self):
+        with mock.patch.object(browser.socket, "getaddrinfo", return_value=[]):
+            self.assertIn("senza indirizzi", browser._public_address("example.com")[1])
+        with mock.patch.object(browser.socket, "getaddrinfo", return_value=[(2, 1, 6, "", ("non-un-ip", 443))]):
+            self.assertIn("non valido", browser._public_address("example.com")[1])
+        mapped = [(10, 1, 6, "", ("::ffff:127.0.0.1", 443, 0, 0))]
+        with mock.patch.object(browser.socket, "getaddrinfo", return_value=mapped):
+            ok, error = browser._public_address("example.com")
+        self.assertFalse(ok)
+        self.assertIn("non pubblico", error)
+        with mock.patch.object(browser.socket, "getaddrinfo", side_effect=RuntimeError("risolutore rotto")):
+            ok, error = browser._public_address("example.com")
+        self.assertFalse(ok)
+        self.assertIn("risoluzione non riuscita", error)
+
+    def test_check_url_refuses_credentials_and_missing_host(self):
+        ok, error = browser.check_url("https://utente:segreta@example.com/")
+        self.assertFalse(ok)
+        self.assertIn("credenziali", error)
+        ok, error = browser.check_url("https://")
+        self.assertFalse(ok)
+        self.assertIn("senza host", error)
+        ok, error = browser.check_url("http://127.0.0.1:8787/", allow_local=True)
+        self.assertTrue(ok, error)
 
 
 if __name__ == "__main__":
