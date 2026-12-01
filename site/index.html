@@ -309,6 +309,14 @@
         <p>Ascolta solo su localhost, con token locale, 2FA opzionale, cookie HttpOnly, protezione CSRF e sessioni che scadono dopo 12 ore.</p>
       </article>
       <article class="card">
+        <h3>Vocali, foto e PDF</h3>
+        <p>Un vocale viene trascritto, la foto di un documento letta, un PDF aperto: il testo passa da un controllo anti-iniezione prima che Gina risponda. Se un motore manca, Gina lo dice e chiede di ripetere.</p>
+      </article>
+      <article class="card">
+        <h3>Canali di riserva</h3>
+        <p>Se il gateway WhatsApp non risponde, l'invio passa a WhatsApp Cloud o Telegram (entrambi senza carta di credito) oppure resta in coda: un guasto diventa un ritardo, non un messaggio perso.</p>
+      </article>
+      <article class="card">
         <h3>Privacy e controllo</h3>
         <p>Dati personali mascherati nei transcript, diritto all'oblio, export GDPR, audit a catena verificabile e backup con ripristino controllato.</p>
       </article>
@@ -338,6 +346,25 @@
         <li>Una chiave del provider AI che preferisci</li>
       </ul>
       <p class="note">Requisiti verificati dall'installer: se qualcosa manca, il controllo lo dice prima di iniziare.</p>
+    </aside>
+  </section>
+
+  <section class="section split" id="multimodalita">
+    <div>
+      <p class="eyebrow">Multimodalità</p>
+      <h2>Un vocale vale una risposta vera</h2>
+      <p>Chi è in macchina o ha le mani occupate manda un vocale. Gina lo trascrive, risponde al contenuto completo e, se non riesce ad ascoltarlo, lo dice invece di inventare. È la differenza tra un chatbot e una segreteria.</p>
+      <ul class="checks">
+        <li><strong>Audio.</strong> Trascrizione con whisper.cpp in locale oppure con Groq o Google AI Studio: piani gratuiti, senza carta di credito.</li>
+        <li><strong>Immagini.</strong> OCR con tesseract in locale o modello visivo. Il testo estratto vive in memoria e non viene salvato su disco.</li>
+        <li><strong>PDF.</strong> Testo, metadati e annotazioni compresi, poi firewall: un documento cifrato o illeggibile va in quarantena.</li>
+        <li><strong>Lettura web.</strong> Solo domini consentiti, solo HTTPS, solo testo: nessun JavaScript e nessun accesso alla rete interna.</li>
+      </ul>
+    </div>
+    <aside class="panel">
+      <h3>Cosa non fa</h3>
+      <p class="note">Gina non finge di aver ascoltato: se la trascrizione non riesce, la risposta di riserva chiede di ripetere a voce o di scrivere in due righe.</p>
+      <p class="note">Il firewall è un filtro euristico, non una garanzia matematica: per questo la persona del bot e l'approvazione del titolare restano la difesa principale.</p>
     </aside>
   </section>
 

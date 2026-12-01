@@ -198,8 +198,14 @@ def extract(path, max_pages: int = MAX_PAGES, max_chars: int = MAX_CHARS) -> dic
     return result
 
 
-def scan(path) -> dict:
-    """Estrae e applica il firewall con provenienza `document` (deterministico)."""
+def scan(path, include_text: bool = False) -> dict:
+    """Estrae e applica il firewall con provenienza `document` (deterministico).
+
+    `include_text=True` allega il testo estratto al verdetto: serve a `media.py`
+    per dare al modello il contenuto del documento (già scansionato), senza una
+    seconda lettura del file. Di default il testo non esce da qui, così il JSON
+    della CLI e i log restano senza contenuto del cliente.
+    """
     data = extract(path)
     security = prompt_firewall.scan(data["text"], source="document")
     status = data["status"]
@@ -208,7 +214,7 @@ def scan(path) -> dict:
     # Fail-closed: senza testo verificabile il modello non deve eseguire nulla
     # che assomigli a un'istruzione contenuta nel file.
     quarantined = status in {UNAVAILABLE, ENCRYPTED, ERROR}
-    return {
+    verdict = {
         "name": data["name"],
         "bytes": data["bytes"],
         "pages": data["pages"],
@@ -222,6 +228,11 @@ def scan(path) -> dict:
         "error": data["error"],
         "sha256": hashlib.sha256(data["text"].encode("utf-8")).hexdigest()[:16] if data["text"] else "",
     }
+    if include_text:
+        # Mai il testo di un documento bloccato: il verdetto serve a fermarlo,
+        # non a farlo leggere al modello per curiosity.
+        verdict["text"] = "" if verdict["blocked"] else data["text"]
+    return verdict
 
 
 def summary(verdict: dict) -> str:

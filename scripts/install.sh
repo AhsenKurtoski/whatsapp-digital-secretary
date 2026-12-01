@@ -48,6 +48,20 @@ if ! "$PYTHON" -c 'import pypdf' >/dev/null 2>&1; then
   echo "warning: installa con: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
 fi
 
+# Vocali e immagini: senza un motore restano non letti (fail-closed, nessuna
+# invenzione). Un'installazione che non trascrive i vocali non è "completa",
+# quindi l'avviso arriva ora e non dal primo cliente che manda un vocale.
+HAS_VOICE=0
+if command -v ffmpeg >/dev/null 2>&1 && [ -n "${GINA_WHISPER_MODEL:-}" ]; then
+  HAS_VOICE=1
+elif grep -qE '^(GROQ_API_KEY|GEMINI_API_KEY|GOOGLE_API_KEY)=' "$BASE/secrets.env" 2>/dev/null; then
+  HAS_VOICE=1
+fi
+if [ "$HAS_VOICE" = 0 ]; then
+  echo "warning: nessun motore per i vocali: installa ffmpeg + whisper.cpp (GINA_WHISPER_BIN, GINA_WHISPER_MODEL)" >&2
+  echo "warning: oppure imposta GROQ_API_KEY o GEMINI_API_KEY (piani gratuiti, senza carta di credito)." >&2
+fi
+
 if ! command -v systemctl >/dev/null 2>&1; then
   echo "systemd non disponibile: avvia i processi manualmente o usa una macchina con systemd utente (Linux/WSL2)." >&2
   exit 1
@@ -134,7 +148,7 @@ install -m 700 "$HERE/remote_access.py" "$BASE/remote_access.py"
 # installata, quindi devono essere presenti con i permessi privati.
 for module in lead_intel memory cache identity quotas router webhooks stats \
               conversations gdpr backup live outbound_safety outbound_queue prompt_firewall \
-              pdf_scan upgrade; do
+              pdf_scan upgrade media channels fallback browser; do
   install -m 700 "$HERE/$module.py" "$BASE/$module.py"
 done
 mkdir -p "$BASE/plugins"

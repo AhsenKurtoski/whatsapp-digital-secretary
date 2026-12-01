@@ -44,7 +44,9 @@ class DoctorTests(unittest.TestCase):
         )
         (self.base / "secrets.env").write_text("GEMINI_API_KEY=placeholder\n", encoding="utf-8")
         (self.workspace / "AGENTS.md").write_text(
-            "Non sono abilitato · Messaggi ripetuti · request_quote\n", encoding="utf-8"
+            "Non sono abilitato · Messaggi ripetuti · request_quote · "
+            "Vocali, immagini e documenti · secretary__read_web_page\n",
+            encoding="utf-8",
         )
         self.openclaw_info = {
             "present": True,

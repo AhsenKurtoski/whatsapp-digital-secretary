@@ -210,7 +210,7 @@ Da Ubuntu (non da PowerShell, e non in `/mnt/c`):
 cd ~/whatsapp-digital-secretary
 git status --short
 git pull --ff-only
-grep '^version' pyproject.toml     # deve dire 1.4.0
+grep '^version' pyproject.toml     # deve dire 1.5.0
 bash scripts/install.sh
 python3 doctor.py
 ```
@@ -219,7 +219,7 @@ L'installer riavvia dashboard e gateway e non tocca configurazione né segreti. 
 se sei ancora sulla vecchia versione:
 
 ```bash
-git describe --tags          # v1.1.1 = vecchia; la release corrente è v1.4.0
+git describe --tags          # v1.1.1 = vecchia; la release corrente è v1.5.0
 sha256sum ~/.openclaw/secretary/dashboard.py dashboard.py
 ```
 

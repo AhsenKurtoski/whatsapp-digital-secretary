@@ -95,7 +95,16 @@
   <h2>8. Sicurezza</h2>
   <p>Il sito è servito in HTTPS e applica header di sicurezza (Content-Security-Policy, HSTS, <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, <code>Permissions-Policy</code>, COOP e CORP). Le vulnerabilità si segnalano in forma privata tramite il <a href="{{SECURITY_CONTACT}}" rel="noopener">canale di sicurezza del repository</a>.</p>
 
-  <h2>9. Aggiornamenti</h2>
+  <h2>9. Gina come software: vocali, immagini e fornitori AI</h2>
+  <p>Questa informativa riguarda il sito. Se usi il software Gina, i dati delle conversazioni restano sulla tua macchina e il titolare del trattamento sei tu, che decidi configurazione, fornitori e tempi di conservazione.</p>
+  <ul>
+    <li><strong>Vocali e immagini.</strong> Un vocale o una foto in ingresso viene letto solo per costruire la risposta. Il file non viene conservato dal software e il testo estratto non viene scritto su disco né nei log.</li>
+    <li><strong>Motori di trascrizione.</strong> Il testo può essere prodotto in locale (whisper.cpp, tesseract) oppure da un fornitore configurato dal titolare: Groq o Google AI Studio, entrambi con piano gratuito senza carta di credito. Il fornitore riceve il file solo per quella richiesta.</li>
+    <li><strong>Trasparenza.</strong> Gina si presenta come assistente digitale e non nasconde di non essere una persona, come richiede l'articolo 50 del Regolamento europeo sull'intelligenza artificiale. Se un allegato non è leggibile, lo dice e chiede di ripetere.</li>
+    <li><strong>Filtro anti-iniezione.</strong> Il testo estratto da allegati e pagine web passa da un controllo euristico prima della risposta. È una mitigazione, non una garanzia: il titolare resta responsabile delle decisioni e delle approvazioni.</li>
+  </ul>
+
+  <h2>10. Aggiornamenti</h2>
   <p>Ultimo aggiornamento: {{DATE_IT}}. Le modifiche sostanziali saranno pubblicate su questa pagina.</p>
 
   <p><a class="btn ghost" href="{{BASE_URL}}/">Torna alla home</a></p>

@@ -14,7 +14,7 @@ python3 -m unittest discover -s tests -p 'test_openclaw_compat.py' -v
 python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
 python3 scripts/version_check.py    # pyproject, healthcheck.VERSION, CHANGELOG e README d'accordo
-python3 scripts/version_check.py --tag v1.4.0   # come il gate di release.yml
+python3 scripts/version_check.py --tag v1.5.0   # come il gate di release.yml
 python3 scripts/license_check.py   # nessuna dipendenza copyleft forte o sconosciuta
 python3 outbound_safety.py --self-test   # anti-ban: nessun numero a freddo, raffiche, notturni
 python3 outbound_queue.py --self-test    # coda dei messaggi non consegnati
@@ -47,10 +47,34 @@ not written here**: it changed between 158, 414 and 426 and aged every time. The
 commands above are the source of truth. `outbound_safety.py` e `outbound_queue.py`
 verificano le difese anti-ban e la coda dei retry con dati temporanei, senza toccare
 WhatsApp. `scripts/version_check.py` prints
-`VERSION CHECK OK: tutte le fonti dicono 1.4.0`: se una delle cinque fonti è rimasta
+`VERSION CHECK OK: tutte le fonti dicono 1.5.0`: se una delle cinque fonti è rimasta
 indietro (compresa la riga Version/Versione di `README.md` o `README.it.md`) lo dice
 per nome, con il valore letto. CI runs the same commands on
 Python 3.11, 3.12, 3.13 and 3.14.
+
+## Ingresso multimodale e canali (v1.5)
+
+```bash
+python3 media.py --self-test       # vocale trascritto, immagine letta, iniezione bloccata
+python3 channels.py --self-test    # Cloud e Telegram su server finto, coda di riserva
+python3 browser.py --self-test     # allowlist, SSRF, redirect, iniezione
+python3 fallback.py --self-test    # riserve senza numeri né dettagli tecnici
+python3 -m unittest discover -s tests -p 'test_media.py'
+python3 -m unittest discover -s tests -p 'test_channels.py'
+python3 -m unittest discover -s tests -p 'test_browser.py'
+python3 -m unittest discover -s tests -p 'test_fallback.py'
+```
+
+Cosa dimostrano: la richiesta HTTP costruita per Groq (multipart) e per Google
+(`inline_data`), il corpo inviato a WhatsApp Cloud e Telegram, il passaggio al fornitore
+successivo quando il primo fallisce, la coda quando nessuno consegna, il rifiuto di
+loopback/reti private/link-local e dei redirect fuori allowlist, il blocco di una
+trascrizione con istruzioni e il fatto che un allegato non letto non produca testo.
+
+Cosa **non** dimostrano: che l'API reale di Groq o Google risponda oggi, che un vocale
+WhatsApp reale arrivi fino al modello, che whisper.cpp sia installato e che un PDF
+scansionato (immagine dentro PDF) venga letto: senza OCR sul PDF lo stato resta `no_text`.
+Queste prove si fanno sul host del titolare con un file vero.
 
 ## Installazione reale
 

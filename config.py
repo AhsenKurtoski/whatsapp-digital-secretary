@@ -243,6 +243,35 @@ def gog_bin() -> str:
     return os.environ.get("GOG_BIN", str(Path.home() / ".local" / "bin" / "gog"))
 
 
+def secret(name: str) -> str:
+    """Legge un segreto da `secrets.env` nella base o dall'ambiente.
+
+    L'ambiente ha la precedenza (systemd inietta `EnvironmentFile`); il file
+    resta per chi avvia i moduli a mano. Il valore non viene mai stampato né
+    registrato: chi chiama decide se e come usarlo.
+    """
+    env = os.environ.get(name)
+    if env:
+        return env
+    values: dict[str, str] = {}
+    try:
+        for line in (BASE / "secrets.env").read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            values[key.strip()] = value.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    if values.get(name):
+        return values[name]
+    # Google AI Studio espone la stessa chiave con due nomi: accettarli
+    # entrambi evita che un'installazione "senza chiave" in realtà ne abbia una.
+    if name == "GEMINI_API_KEY":
+        return values.get("GOOGLE_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
+    return ""
+
+
 def ensure_base() -> Path:
     BASE.mkdir(parents=True, exist_ok=True)
     try:
