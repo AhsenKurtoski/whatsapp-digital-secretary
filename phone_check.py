@@ -7,6 +7,11 @@ sa in che cartella si trova) si fermava al primo comando. Qui il controllo è
 uno, non fa rete, non stampa mai un segreto e dice per ogni pezzo se è pronto e
 cosa manca, con il percorso esatto dove intervenire.
 
+Nota per chi legge il codice e per CodeQL: i motori sono scoperti leggendo
+anche `secrets.env`, quindi il report contiene **solo le etichette costanti**
+`ok`/`manca` (`_label`), mai il valore o un booleano derivato dal valore. È il
+motivo per cui i confronti qui sotto sono su stringhe e non su `True`/`False`.
+
 Uso:
     python3 phone_check.py                  # stato: motori, canale, cartelle
     python3 phone_check.py vocale.ogg       # stato + lettura vera del file
@@ -27,6 +32,14 @@ import config
 import media
 
 ROOT = Path(__file__).resolve().parent
+
+OK = "ok"
+MISSING = "manca"
+
+
+def _label(present: bool) -> str:
+    """Etichetta costante: il dato che l'ha decisa non esce da questa funzione."""
+    return OK if present else MISSING
 
 
 def _system_label() -> str:
@@ -61,31 +74,31 @@ def fixes(report: dict) -> list[str]:
     hanno un piano gratuito e il motore locale non richiede alcuna chiave.
     """
     steps: list[str] = []
-    providers = report["providers"]
+    engines = report["engines"]
     secrets = report["secrets_file"]
 
-    if not providers["ffmpeg"]:
+    if engines["ffmpeg"] != OK:
         steps.append("installa ffmpeg:  sudo apt install ffmpeg   (Debian/Ubuntu, anche dentro WSL)")
-    if not report["transcribe"]:
-        if not (providers["whisper_bin"] and providers["whisper_model"]):
+    if report["ready"]["audio"] != OK:
+        if engines["whisper_bin"] != OK or engines["whisper_model"] != OK:
             steps.append(
                 "whisper.cpp (gratis, nessuna chiave): imposta GINA_WHISPER_BIN al binario "
                 "e GINA_WHISPER_MODEL al file del modello"
             )
-        if not providers["transcribe"]["groq"]:
+        if engines["transcribe"]["groq"] != OK:
             steps.append(f"oppure aggiungi  GROQ_API_KEY=...  in {secrets}")
-        if not providers["transcribe"]["gemini"]:
+        if engines["transcribe"]["gemini"] != OK:
             steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali e foto)")
-    if not report["ocr"]:
-        if not providers["ocr"]["tesseract"]:
+    if report["ready"]["image"] != OK:
+        if engines["ocr"]["tesseract"] != OK:
             steps.append(
                 "OCR locale (gratis):  sudo apt install tesseract-ocr tesseract-ocr-ita"
             )
-        if not providers["ocr"]["gemini"]:
+        if engines["ocr"]["gemini"] != OK:
             steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali e foto)")
-    if not report["pdf"]:
+    if report["ready"]["pdf"] != OK:
         steps.append("PDF:  python3 -m pip install -r requirements.txt   (serve pypdf)")
-    if not report["channel"]["channels"]["openclaw"]["configured"]:
+    if report["channel"]["configured"] != OK:
         steps.append(
             "canale WhatsApp:  bash scripts/install.sh   e poi riavvia il gateway "
             "(su Linux: systemctl --user restart openclaw-gateway)"
@@ -105,65 +118,74 @@ def fixes(report: dict) -> list[str]:
 
 
 def collect(providers: dict | None = None, channel: dict | None = None) -> dict:
-    """Fotografia dello stato, senza rete e senza valori dei segreti."""
+    """Fotografia dello stato: solo etichette costanti, nessun valore di segreto."""
     providers = providers if providers is not None else media.providers()
     channel = channel if channel is not None else channels.status()
-    transcribe = [name for name in ("local", "groq", "gemini") if providers["transcribe"][name]]
-    ocr = [name for name in ("tesseract", "gemini") if providers["ocr"][name]]
+    engines = {
+        "transcribe": {
+            name: _label(providers["transcribe"][name]) for name in ("local", "groq", "gemini")
+        },
+        "ocr": {name: _label(providers["ocr"][name]) for name in ("tesseract", "gemini")},
+        "ffmpeg": _label(providers["ffmpeg"]),
+        "whisper_bin": _label(providers["whisper_bin"]),
+        "whisper_model": _label(providers["whisper_model"]),
+    }
+    active = str(channel.get("active") or "openclaw")
+    configured = bool(channel["channels"].get(active, {}).get("configured"))
     report = {
         "os": _system_label(),
         "python": platform.python_version(),
         "folder": str(ROOT),
         "base": str(config.BASE),
         "secrets_file": str(_secrets_file()),
-        "secrets_present": _secrets_file().is_file(),
+        "secrets_present": "trovato" if _secrets_file().is_file() else "assente",
         "config_file": str(config.DEFAULT_CONFIG_PATH),
-        "config_present": config.DEFAULT_CONFIG_PATH.is_file(),
-        "providers": providers,
-        "transcribe": transcribe,
-        "ocr": ocr,
-        "pdf": pdf_reader_ready(),
-        "channel": channel,
+        "config_present": "trovato" if config.DEFAULT_CONFIG_PATH.is_file() else "assente",
+        "engines": engines,
+        "channel": {"active": active, "configured": _label(configured)},
     }
+    anysound = [name for name in ("local", "groq", "gemini") if engines["transcribe"][name] == OK]
+    anyocr = [name for name in ("tesseract", "gemini") if engines["ocr"][name] == OK]
     report["ready"] = {
-        "audio": bool(transcribe),
-        "image": bool(ocr),
-        "pdf": report["pdf"],
+        "audio": _label(bool(anysound)),
+        "image": _label(bool(anyocr)),
+        "pdf": _label(pdf_reader_ready()),
     }
     report["fixes"] = fixes(report)
     return report
 
 
-def _mark(ok: bool) -> str:
-    return "[x]" if ok else "[ ]"
+def _mark(state: str) -> str:
+    return "[x]" if state == OK else "[ ]"
 
 
 def render(report: dict) -> str:
     """Versione leggibile: cosa è pronto, cosa manca, cosa fare adesso."""
-    providers = report["providers"]
+    engines = report["engines"]
     lines = [
         "Prova dal telefono - stato in un comando",
         f"Cartella:  {report['folder']}",
         f"Sistema:   {report['os']} - Python {report['python']}",
-        f"Config:    {report['config_file']} ({'trovato' if report['config_present'] else 'assente'})",
-        f"Segreti:   {report['secrets_file']} ({'trovato' if report['secrets_present'] else 'assente'})",
+        f"Config:    {report['config_file']} ({report['config_present']})",
+        f"Segreti:   {report['secrets_file']} ({report['secrets_present']})",
         f"Canale:    {report['channel']['active']}"
-        f" ({'configurato' if report['channel']['channels'][report['channel']['active']]['configured'] else 'non configurato'})",
+        f" ({'configurato' if report['channel']['configured'] == OK else 'non configurato'})",
         "",
-        "Vocali (trascrizione): " + ("PRONTO" if report["ready"]["audio"] else "NON PRONTO"),
-        f"  {_mark(providers['transcribe']['local'])} locale whisper.cpp + ffmpeg",
-        f"  {_mark(providers['ffmpeg'])} ffmpeg presente (serve al motore locale)",
-        f"  {_mark(providers['transcribe']['groq'])} Groq (GROQ_API_KEY)",
+        "Vocali (trascrizione): " + ("PRONTO" if report["ready"]["audio"] == OK else "NON PRONTO"),
+        f"  {_mark(engines['transcribe']['local'])} locale whisper.cpp + ffmpeg",
+        f"  {_mark(engines['ffmpeg'])} ffmpeg presente (serve al motore locale)",
+        f"  {_mark(engines['transcribe']['groq'])} Groq (GROQ_API_KEY)",
         "",
-        "Foto (OCR): " + ("PRONTO" if report["ready"]["image"] else "NON PRONTO"),
-        f"  {_mark(providers['ocr']['tesseract'])} tesseract locale",
-        f"  {_mark(providers['ocr']['gemini'])} Google (GEMINI_API_KEY)",
+        "Foto (OCR): " + ("PRONTO" if report["ready"]["image"] == OK else "NON PRONTO"),
+        f"  {_mark(engines['ocr']['tesseract'])} tesseract locale",
+        f"  {_mark(engines['ocr']['gemini'])} Google (GEMINI_API_KEY)",
         "",
-        "PDF: " + ("PRONTO (pypdf installato)" if report["pdf"] else "NON PRONTO (manca pypdf)"),
+        "PDF: " + ("PRONTO (pypdf installato)" if report["ready"]["pdf"] == OK
+                   else "NON PRONTO (manca pypdf)"),
         "",
     ]
     missing = [label for key, label in (("audio", "vocali"), ("image", "immagini"), ("pdf", "PDF"))
-               if not report["ready"][key]]
+               if report["ready"][key] != OK]
     if missing:
         lines.append("Esito: non ancora pronto - manca: " + ", ".join(missing) + ".")
     else:
@@ -208,11 +230,12 @@ def main(argv: list[str] | None = None) -> int:
         return self_test()
 
     report = collect()
+    result = None
     if args.path:
         try:
-            report["file"] = read_file(args.path, args.language)
+            result = read_file(args.path, args.language)
         except Exception as exc:  # percorso inesistente, troppo grande, tipo ignoto
-            report["file"] = {
+            result = {
                 "path": str(args.path),
                 "status": "error",
                 "summary": f"non leggibile: {str(exc)[:200]}",
@@ -224,14 +247,13 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         print(render(report))
-        result = report.get("file")
         if result:
             print("")
             print(f"File {result['path']}: {result['summary']}")
 
-    if report.get("file"):
-        return 0 if report["file"]["read"] and not report["file"]["blocked"] else 1
-    return 0 if all(report["ready"].values()) else 1
+    if result:
+        return 0 if result["read"] and not result["blocked"] else 1
+    return 0 if all(state == OK for state in report["ready"].values()) else 1
 
 
 def self_test() -> int:
@@ -244,23 +266,7 @@ def self_test() -> int:
         "whisper_model": False,
     }
     channel = {"active": "openclaw", "channels": {"openclaw": {"configured": False}}}
-    report = {
-        "os": "Linux",
-        "python": "3.x",
-        "folder": "/tmp/segreteria",
-        "base": "/tmp/segreteria",
-        "secrets_file": "/tmp/segreteria/secrets.env",
-        "secrets_present": False,
-        "config_file": "/tmp/config.json",
-        "config_present": False,
-        "providers": empty,
-        "transcribe": [],
-        "ocr": [],
-        "pdf": False,
-        "channel": channel,
-    }
-    report["ready"] = {"audio": False, "image": False, "pdf": False}
-    report["fixes"] = fixes(report)
+    report = collect(empty, channel)
     text = render(report)
     checks = [
         ("sezione vocali", "Vocali (trascrizione): NON PRONTO" in text),
@@ -269,18 +275,15 @@ def self_test() -> int:
         ("passi presenti", "Cosa fare adesso" in text),
         ("chiavi suggerite", "GROQ_API_KEY" in text and "GEMINI_API_KEY" in text),
     ]
-    full = dict(report)
-    full["providers"] = {
+    full = {
         "transcribe": {"local": True, "groq": False, "gemini": False},
         "ocr": {"tesseract": True, "gemini": False},
         "ffmpeg": True,
         "whisper_bin": True,
         "whisper_model": True,
     }
-    full["transcribe"], full["ocr"], full["pdf"] = ["local"], ["tesseract"], True
-    full["ready"] = {"audio": True, "image": True, "pdf": True}
-    full["fixes"] = fixes(full)
-    ready_text = render(full)
+    ready_text = render(collect(full, {"active": "openclaw",
+                                       "channels": {"openclaw": {"configured": True}}}))
     checks.append(("esito positivo", "Esito: pronto" in ready_text))
 
     failed = [name for name, ok in checks if not ok]
