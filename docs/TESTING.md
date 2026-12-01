@@ -83,19 +83,47 @@ arriva da WhatsApp, letto dalla segreteria installata. Usa **dati finti** (un
 numero `333 000 0000`, `mario@example.com`): la prova non deve contenere dati di
 clienti veri.
 
-Prima di iniziare, dal server:
+Prima di iniziare, **un comando solo**, dentro la cartella della segreteria
+(`~/.openclaw/secretary`):
+
+```bash
+python3 phone_check.py
+```
+
+Dice cartella, sistema, canale, quali motori vede e cosa manca, con il percorso
+esatto di `secrets.env`. Esce con `0` solo se vocali, foto e PDF sono leggibili.
+Per provare subito un file dal PC, senza telefono:
+
+```bash
+python3 phone_check.py /percorso/vocale.ogg     # lettura vera, stessa catena
+python3 phone_check.py --json                   # stato per script
+```
+
+**Se un comando non parte**, quasi sempre è il sistema sbagliato: `python3`,
+`~`, `systemctl` e `journalctl` esistono su Linux (o dentro WSL), non nel
+PowerShell di Windows. Su Windows apri il terminale Ubuntu/WSL e rilancia:
+
+```powershell
+wsl -e bash -lc "cd ~/.openclaw/secretary && python3 phone_check.py"
+```
+
+Se `python3` non esiste ma `python` sì, usa `python` al suo posto. Se la cartella
+non è quella, il comando stesso stampa la sua posizione (`Cartella: ...`).
+
+Dettaglio dei singoli controlli (facoltativo, se `phone_check.py` segnala un
+problema):
 
 ```bash
 python3 media.py --engines          # quali motori vede adesso (local/groq/gemini)
 python3 channels.py --status        # canale attivo e riserve configurate
 python3 doctor.py                   # persona, guardia e moduli allineati
-systemctl --user status openclaw-gateway   # il gateway deve essere attivo
+systemctl --user status openclaw-gateway   # solo Linux: il gateway deve essere attivo
 ```
 
-`media.py --engines` è il controllo che decide tutto: se `transcribe` è vuoto e
-`ocr` è vuoto, il bot non può leggere nulla e lo dirà (comportamento corretto,
-ma non è la prova che vuoi). Installa prima whisper.cpp + ffmpeg oppure imposta
-`GROQ_API_KEY` / `GEMINI_API_KEY` in `secrets.env`.
+`media.py --engines` (/`phone_check.py`) è il controllo che decide tutto: se
+`transcribe` è vuoto e `ocr` è vuoto, il bot non può leggere nulla e lo dirà
+(comportamento corretto, ma non è la prova che vuoi). Installa prima whisper.cpp
++ ffmpeg oppure imposta `GROQ_API_KEY` / `GEMINI_API_KEY` in `secrets.env`.
 
 ### 1. Vocale (10-15 secondi, una frase con un dato dentro)
 

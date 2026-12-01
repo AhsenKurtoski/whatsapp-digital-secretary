@@ -28,6 +28,7 @@ run node plugins/secretary-guard/test_guard.js
 run python3 quote_pdf.py /tmp/preventivo-verifica.pdf
 run python3 pdf_scan.py --self-test
 run python3 media.py --self-test
+run python3 phone_check.py --self-test
 run python3 channels.py --self-test
 run python3 fallback.py --self-test
 run python3 browser.py --self-test
