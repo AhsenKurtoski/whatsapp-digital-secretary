@@ -211,6 +211,22 @@ quote/email from the dashboard, plus one Calendar request. Record the date and r
 - A configured bridge is not proof of delivery: use **Preventivo di prova** and a real
   Calendar approval, then confirm the message/event exists.
 
+## Ingresso multimodale (v1.5): regole da non rompere
+
+- `media.py` è l'unico punto che apre un allegato. Non aggiungere un secondo percorso che
+  passi un file al modello senza `prompt_firewall.scan(..., source="attachment")`.
+- `unread` non è `blocked`: un guasto tecnico (nessun motore, file illeggibile) non deve
+  accendere i segnali di truffa, ma deve impedire al bot di dire di aver ascoltato.
+- Nessun file viene conservato: audio, immagini e trascrizioni non si scrivono su disco né
+  nei log. Restano nome, tipo, dimensione, caratteri, motore e segnali.
+- Il testo estratto arriva al modello solo se `read` è vero e `blocked` è falso
+  (`document_text` in `live.brief`).
+- `channels.py` è trasporto puro: i limiti anti-ban restano in `outbound_safety.py` e vanno
+  applicati prima dell'invio. Il token non deve mai comparire in un errore o in un log.
+- `browser.py` è deny-by-default: allowlist vuota = nessun dominio, solo HTTPS, solo
+  indirizzi pubblici, redirect rivalidati. Non aggiungere un'opzione che disattivi il
+  controllo degli indirizzi per comodità.
+
 ## Useful files
 
 | File | Purpose |

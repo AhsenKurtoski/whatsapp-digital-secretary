@@ -27,6 +27,10 @@ run node google-bridge/test_code_gs.cjs
 run node plugins/secretary-guard/test_guard.js
 run python3 quote_pdf.py /tmp/preventivo-verifica.pdf
 run python3 pdf_scan.py --self-test
+run python3 media.py --self-test
+run python3 channels.py --self-test
+run python3 fallback.py --self-test
+run python3 browser.py --self-test
 run python3 upgrade.py --self-test
 run python3 site_build.py --self-test
 run python3 seo_audit.py --self-test
@@ -42,7 +46,8 @@ fi
 
 for script in monitor watchdog healthcheck contacts reminders gateway_policy doctor remote_access \
               lead_intel cache identity memory quotas router webhooks stats conversations gdpr backup live setup_wizard \
-              outbound_safety outbound_queue prompt_firewall pdf_scan upgrade; do
+              outbound_safety outbound_queue prompt_firewall pdf_scan upgrade \
+              media channels fallback browser; do
   run python3 "$script.py" --self-test
 done
 

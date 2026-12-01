@@ -74,10 +74,24 @@ REQUIRED_FILES = [
     "prompt_firewall.py",
     "pdf_scan.py",
     "upgrade.py",
+    # Ingresso multimodale e canali di riserva: senza questi file un vocale
+    # resta non letto e un guasto di OpenClaw lascia il bot muto.
+    "media.py",
+    "channels.py",
+    "fallback.py",
+    "browser.py",
     "i18n.json",
 ]
 DASHBOARD_MARKERS = ['data-tab="quotes"', 'id="quotesBody"', 'data-tab="contacts"']
-PERSONA_MARKERS = ["Non sono abilitato", "Messaggi ripetuti", "request_quote"]
+PERSONA_MARKERS = [
+    "Non sono abilitato",
+    "Messaggi ripetuti",
+    "request_quote",
+    # Regole nuove: senza queste la persona installata non sa leggere un
+    # vocale né dire onestamente che non ci è riuscita.
+    "Vocali, immagini e documenti",
+    "secretary__read_web_page",
+]
 QUOTE_MARKERS = ["request_quote"]
 UNITS_FAIL = ["openclaw-gateway.service", "openclaw-dashboard.service"]
 UNITS_WARN = [
@@ -398,6 +412,81 @@ def run_checks(
         checks.append(_check(
             "deps", "Dipendenze Python", "ok",
             "cryptography presente: memoria clienti e backup cifrati attivi.",
+        ))
+
+    # 1d. Ingresso multimodale: un vocale senza motore resta non letto.
+    try:
+        import media
+
+        transcribe = media.transcribe_engines()
+        ocr = media.ocr_engines()
+        if transcribe and ocr:
+            checks.append(_check(
+                "media", "Vocali e immagini", "ok",
+                f"Trascrizione: {', '.join(transcribe)} · OCR: {', '.join(ocr)}",
+            ))
+        else:
+            missing = []
+            if not transcribe:
+                missing.append("trascrizione dei vocali")
+            if not ocr:
+                missing.append("lettura delle immagini")
+            checks.append(_check(
+                "media", "Vocali e immagini", "warn",
+                "Nessun motore per " + " e ".join(missing)
+                + ": gli allegati restano non letti (nessuna invenzione, il cliente viene "
+                "invitato a scrivere).",
+                "Installa ffmpeg + whisper.cpp (GINA_WHISPER_BIN, GINA_WHISPER_MODEL) e "
+                "tesseract-ocr, oppure imposta GROQ_API_KEY e GEMINI_API_KEY "
+                "(piani gratuiti, senza carta di credito).",
+            ))
+    except Exception as exc:
+        checks.append(_check(
+            "media", "Vocali e immagini", "fail",
+            f"media.py non importabile: {str(exc)[:140]}",
+            "git pull && bash scripts/install.sh",
+        ))
+
+    # 1e. Canali di invio: il primario più almeno una riserva gratuita.
+    try:
+        import channels
+
+        report = channels.status()
+        rows = report["channels"]
+        active = report["active"]
+        free_ready = [name for name, row in rows.items() if row["configured"] and row["free"]]
+        if rows[active]["configured"] and free_ready:
+            detail = (
+                f"attivo: {active}; riserve gratuite pronte: {', '.join(free_ready)}."
+            )
+            status = "ok"
+        elif rows[active]["configured"]:
+            detail = (
+                f"attivo: {active}; nessuna riserva configurata. Se OpenClaw non parte, "
+                "gli invii finiscono in coda."
+            )
+            status = "warn"
+        else:
+            # Non è un guasto dell'installazione ma una capacità mancante: il
+            # controllo sui servizi dice già se il gateway non parte. Qui si
+            # segnala che, senza riserve, un guasto del gateway lascia muti.
+            detail = (
+                f"nessun canale configurato (attivo dichiarato: {active}): "
+                "un guasto del gateway non avrebbe riserve."
+            )
+            status = "warn"
+        checks.append(_check(
+            "channels", "Canali di invio", status, detail,
+            "" if status == "ok" else (
+                "Configura una riserva gratuita: TELEGRAM_BOT_TOKEN (Bot API, nessuna "
+                "carta) oppure WHATSAPP_TOKEN + WHATSAPP_PHONE_NUMBER_ID."
+            ),
+        ))
+    except Exception as exc:
+        checks.append(_check(
+            "channels", "Canali di invio", "warn",
+            f"channels.py non importabile: {str(exc)[:140]}",
+            "git pull && bash scripts/install.sh",
         ))
 
     # 1c. Anti-ban e coda dei messaggi non consegnati
@@ -1213,7 +1302,8 @@ def self_test() -> None:
     (plugin_dir / "guard.js").write_text("export const guard = true;\n", encoding="utf-8")
     (base / "secrets.env").write_text("GEMINI_API_KEY=placeholder\n", encoding="utf-8")
     (workspace / "AGENTS.md").write_text(
-        "Non sono abilitato · Messaggi ripetuti · request_quote", encoding="utf-8"
+        "Non sono abilitato · Messaggi ripetuti · request_quote · "
+        "Vocali, immagini e documenti · secretary__read_web_page", encoding="utf-8"
     )
     config_path = tmp / "config.json"
     config_path.write_text(json.dumps({

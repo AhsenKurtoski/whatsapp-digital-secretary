@@ -216,6 +216,37 @@ quanti file e quante righe esistono, senza mostrare i dati.
 gestito dal gateway: va incluso nella cancellazione con i suoi strumenti. È
 documentato in [`docs/GDPR.md`](GDPR.md), non cancellato da questo comando.
 
+## Ingresso multimodale e lettura web (v1.5)
+
+Un vocale o una foto sono contenuto non fidato esattamente come un PDF, e in più passano
+da un fornitore esterno se non c'è un motore locale. Controlli:
+
+- **Apertura deterministica** (`media.py`): il file viene aperto dal codice, non dalla
+  dichiarazione dell'agente. Perimetro identico ai PDF (`~/.openclaw`, cartella della
+  segreteria, `GINA_ATTACHMENT_DIRS`) e limiti per tipo (16 MB audio, 8 MB immagine).
+- **Firewall prima del modello**: il testo di trascrizione o OCR passa da
+  `prompt_firewall.scan(source="attachment")`. Se è bloccato, `text` è vuoto: al modello
+  arriva il verdetto, non il contenuto.
+- **Fail-closed onesto**: senza motore, file cifrato o illeggibile lo stato è `unread`; il
+  bot riceve l'istruzione di non dire di aver ascoltato. Non esiste un percorso che
+  "indovina" il contenuto.
+- **Nessuna conservazione**: audio, immagini e trascrizioni non vengono scritti su disco né
+  nei log. Il testo vive nella risposta e, se il cliente lo conferma, solo i fatti scelti
+  finiscono in memoria (`remember_fact`).
+- **Fornitori**: Groq o Google AI Studio ricevono il file solo per la richiesta. Le chiavi
+  stanno in `secrets.env` o nell'ambiente e non vengono mai stampate (`config.secret`).
+- **Lettura web** (`browser.py`): allowlist `browser_domains` (vuota = nessun dominio),
+  solo HTTPS, solo indirizzi pubblici (loopback, reti private e link-local rifiutati),
+  redirect rivalidati a ogni salto, nessun JavaScript, testo passato dal firewall con
+  provenienza `web` e scartato se ostile.
+- **Canali** (`channels.py`): l'invio non è più legato a OpenClaw; i messaggi non consegnati
+  finiscono in `outbound_queue`. Il token del fornitore viene rimosso dai messaggi
+  d'errore prima che raggiungano la dashboard.
+
+Prove: `tests/test_media.py`, `tests/test_browser.py`, `tests/test_channels.py`,
+`tests/test_live.py` e i self-test `python3 media.py --self-test`,
+`python3 browser.py --self-test`, `python3 channels.py --self-test`.
+
 ## Cosa questo modello non copre
 
 - Macchina compromessa, malware o accesso fisico: chi legge i file legge anche

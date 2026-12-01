@@ -84,8 +84,9 @@ class McpProtocolTests(unittest.TestCase):
         self.assertEqual(
             {tool["name"] for tool in tools},
             {
-                "client_brief", "remember_fact", "list_quotes", "request_email",
-                "request_calendar", "request_quote", "request_quote_resend",
+                "client_brief", "read_web_page", "remember_fact", "list_quotes",
+                "request_email", "request_calendar", "request_quote",
+                "request_quote_resend",
             },
         )
         brief = next(tool for tool in tools if tool["name"] == "client_brief")

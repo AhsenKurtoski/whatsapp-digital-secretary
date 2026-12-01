@@ -94,12 +94,12 @@ la sola finestra **10:00–20:00** vedi [`docs/ALWAYS_ON.md`](ALWAYS_ON.md).
 ## 10. Aggiornare la segreteria
 
 Una copia installata non si aggiorna da sola. Quando esce una versione nuova (l'ultima è
-la **1.4.0**), apri il terminale nella cartella del repository e riesegui l'installer:
+la **1.5.0**), apri il terminale nella cartella del repository e riesegui l'installer:
 
 ```bash
 cd ~/whatsapp-digital-secretary
 git pull --ff-only
-grep '^version' pyproject.toml     # deve dire 1.4.0
+grep '^version' pyproject.toml     # deve dire 1.5.0
 bash scripts/install.sh
 python3 doctor.py
 ```
