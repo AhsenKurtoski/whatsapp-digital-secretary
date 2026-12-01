@@ -11,9 +11,9 @@ import stat
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 import support  # noqa: F401
 
