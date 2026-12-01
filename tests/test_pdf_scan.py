@@ -169,6 +169,70 @@ class PdfScanTests(unittest.TestCase):
         self.assertEqual(pdf_scan._annotation_text(object()), "")
 
 
+    def test_encrypted_pdf_is_not_read(self):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.encrypt("password")
+        path = Path(tempfile.mkdtemp(prefix="pdf-cifrato-")) / "cifrato.pdf"
+        with path.open("wb") as handle:
+            writer.write(handle)
+        os.environ["GINA_ATTACHMENT_DIRS"] = str(path.parent)
+        try:
+            verdict = pdf_scan.extract(path)
+        finally:
+            os.environ.pop("GINA_ATTACHMENT_DIRS", None)
+        self.assertEqual(verdict["status"], pdf_scan.ENCRYPTED)
+        self.assertIn("cifrato", verdict["error"])
+
+    def test_corrupted_pdf_is_an_error_not_a_crash(self):
+        path = Path(tempfile.mkdtemp(prefix="pdf-rotto-")) / "rotto.pdf"
+        path.write_bytes(b"%PDF-1.4\ncontenuto non valido")
+        os.environ["GINA_ATTACHMENT_DIRS"] = str(path.parent)
+        try:
+            verdict = pdf_scan.extract(path)
+        finally:
+            os.environ.pop("GINA_ATTACHMENT_DIRS", None)
+        self.assertEqual(verdict["status"], pdf_scan.ERROR)
+        self.assertIn("PDF non leggibile", verdict["error"])
+
+    def test_metadata_is_included_in_the_text(self):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.add_metadata({"/Title": "Preventivo sito web"})
+        path = Path(tempfile.mkdtemp(prefix="pdf-meta-")) / "meta.pdf"
+        with path.open("wb") as handle:
+            writer.write(handle)
+        os.environ["GINA_ATTACHMENT_DIRS"] = str(path.parent)
+        try:
+            verdict = pdf_scan.extract(path)
+        finally:
+            os.environ.pop("GINA_ATTACHMENT_DIRS", None)
+        self.assertIn("Preventivo sito web", verdict["text"])
+
+    def test_resolve_explains_every_refusal(self):
+        for path, expected in (
+            ("", "mancante"),
+            (str(Path(tempfile.mkdtemp(prefix="pdf-manca-")) / "assente.pdf"), "non trovato"),
+        ):
+            with self.assertRaises(ValueError) as caught:
+                pdf_scan.resolve(path)
+            self.assertIn(expected, str(caught.exception))
+        folder = Path(tempfile.mkdtemp(prefix="pdf-grande-"))
+        big = folder / "grande.pdf"
+        with big.open("wb") as handle:
+            handle.truncate(pdf_scan.MAX_BYTES + 1)
+        os.environ["GINA_ATTACHMENT_DIRS"] = str(folder)
+        try:
+            with self.assertRaises(ValueError) as caught:
+                pdf_scan.resolve(big)
+        finally:
+            os.environ.pop("GINA_ATTACHMENT_DIRS", None)
+        self.assertIn("troppo grande", str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()
