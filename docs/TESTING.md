@@ -6,6 +6,7 @@ Run these before every release:
 
 ```bash
 bash scripts/verify.sh
+python3 production_check.py            # sito live, dopo ogni deploy
 python3 scripts/lowmem_check.py --self-test   # verifica low_memory, senza toccare il sistema          # tutta la matrice in un comando
 python3 -m unittest discover -s tests -v
 python3 -m unittest discover -s tests -p 'test_install.py' -v

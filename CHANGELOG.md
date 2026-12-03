@@ -89,6 +89,12 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `site/config.json` (`verification.google`) and the build emits the
   `google-site-verification` meta tag on the home and author pages.
 
+- **One production check command**: `production_check.py` checks the live site — Google
+  Search Console meta tag, canonical, security headers, robots, every sitemap URL,
+  `llms.txt`, `security.txt` and a Googlebot request — with `--json` and a local
+  `--self-test` (healthy site, missing tag and broken sitemap). Run it after every
+  deploy; `scripts/verify.sh` runs the self-test.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a
