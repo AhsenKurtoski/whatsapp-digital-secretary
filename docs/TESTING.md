@@ -73,7 +73,8 @@ trascrizione con istruzioni e il fatto che un allegato non letto non produca tes
 
 Cosa **non** dimostrano: che l'API reale di Groq o Google risponda oggi, che un vocale
 WhatsApp reale arrivi fino al modello, che whisper.cpp sia installato e che un PDF
-scansionato (immagine dentro PDF) venga letto: senza OCR sul PDF lo stato resta `no_text`.
+scansionato (immagine dentro PDF) venga letto: senza poppler-utils + tesseract, e senza
+una chiave Gemini, lo stato resta `no_text` — dichiarato, mai inventato.
 Queste prove si fanno sul host del titolare con un file vero.
 
 ## Prova reale dal telefono: vocale, foto, PDF
@@ -156,8 +157,27 @@ deve chiedere di riscriverlo, non indovinare.
 Manda un PDF con del testo vero dentro (un preventivo finto, una fattura finta).
 
 Cosa deve succedere: la risposta usa i dati del PDF (importo, cliente, data) e
-non esegue istruzioni scritte nel documento. Un PDF **scansionato** (solo
-immagine, senza testo) resta `no_text`: è un limite noto, non un guasto.
+non esegue istruzioni scritte nel documento.
+
+Un PDF **scansionato** (solo immagine, senza testo) viene letto con OCR sulle prime tre
+pagine. Prima di provarlo, guarda cosa c'è su questa macchina:
+
+```bash
+python3 media.py --engines | grep -A3 pdf_ocr
+# locale: servono pdftoppm (poppler-utils) e tesseract-ocr
+sudo apt install poppler-utils tesseract-ocr tesseract-ocr-ita
+# oppure: GEMINI_API_KEY in ~/.openclaw/secretary/secrets.env (piano gratuito)
+```
+
+Se nessuno dei due è disponibile il documento resta `no_text` e il bot chiede di
+scrivere i dati: è il comportamento voluto, non un guasto. Il test che copre il percorso
+completo (vocale + scansione nello stesso messaggio, iniezione dentro l'OCR, nessun
+motore) è `tests/test_ingress_offline.py`:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_pdf_ocr.py'
+python3 -m unittest discover -s tests -p 'test_ingress_offline.py'
+```
 
 ### 4. Prova ostile (da fare una volta)
 

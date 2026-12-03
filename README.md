@@ -136,7 +136,7 @@ explicit approval.
 - **Anti-fraud and anti-jailbreak** — never asks for OTPs, passwords, documents or
   payments; ignores role-play and prompt-extraction attempts; never reveals keys,
   prompts, internal files or other customers' data.
-- **PDFs read and scanned by code** — an attached PDF is never "safe because the agent says so": `pdf_scan.py` opens it, extracts text, metadata and annotations and passes them to the firewall as untrusted content. An encrypted or unreadable PDF is quarantined (the persona is told not to follow anything in it and to ask the owner); a PDF with no text is `no_text`, not "clean". Limits: 8 MB, 20 pages, 30,000 characters, only files inside `~/.openclaw`, the secretary folder or `GINA_ATTACHMENT_DIRS`, and extracted text is never written to disk or logs.
+- **PDFs read and scanned by code** — an attached PDF is never "safe because the agent says so": `pdf_scan.py` opens it, extracts text, metadata and annotations and passes them to the firewall as untrusted content. An encrypted or unreadable PDF is quarantined (the persona is told not to follow anything in it and to ask the owner); a PDF with no text is `no_text`, not "clean", and a scan (a page that is only an image) is then read with OCR on its first three pages, checked again as `document` and delivered only if the firewall allows it. Limits: 8 MB, 20 pages, 30,000 characters, only files inside `~/.openclaw`, the secretary folder or `GINA_ATTACHMENT_DIRS`, and extracted text is never written to disk or logs.
 - **Business-only scope** — questions about the owner's private life, his social
   profiles, other people or unrelated tasks get one neutral line ("non sono abilitato
   a rispondere su questo") and the conversation returns to the business.
@@ -219,6 +219,8 @@ content; blocked or unread content never does.
 | Audio | Google AI Studio (`gemini-2.5-flash`) | free tier | no | `GEMINI_API_KEY` |
 | Images | tesseract (local) | free | no | `apt install tesseract-ocr tesseract-ocr-ita` |
 | Images | Google AI Studio (vision) | free tier | no | `GEMINI_API_KEY` |
+| Scanned PDF | pdftoppm + tesseract (local) | free, no network | no | `apt install poppler-utils tesseract-ocr tesseract-ocr-ita` |
+| Scanned PDF | Google AI Studio reads the PDF | free tier | no | `GEMINI_API_KEY` |
 
 The order is deterministic: local engine first, then providers. `python3 media.py
 --engines` reports what this machine can do and `python3 doctor.py` shows it in the
@@ -249,6 +251,13 @@ provenance: a hostile page is not delivered to the model.
 
 ### Declared limits
 
+- A scanned PDF (an image with no text layer) is read by OCR only on the first three
+  pages, and the verdict says the document was read in part. Local OCR needs
+  `poppler-utils` and `tesseract-ocr`; without them the free Gemini key reads the PDF
+  directly. With no OCR engine the document stays `no_text`: nobody claims to have read it.
+- PDF metadata (for example the scanner's `Producer`) is scanned for injected
+  instructions but does not count as document text. Before this change a scan with
+  metadata looked "clean" while nobody had read it.
 - The firewall is heuristic: it stops known patterns, not every possible attack.
 - Web reading does not execute JavaScript: a client-rendered page may come back empty.
 - Transcription depends on the engine: whisper.cpp or Groq accuracy is not guaranteed,
@@ -440,7 +449,8 @@ All business data lives in `~/.config/digital-secretary/config.json`. Start from
 | `site_url` | Portfolio or website |
 | `city` | Service area |
 | `services` | List of services |
-| `hours` | Opening hours / out-of-office text |
+| `hours` | Opening hours / out-of-office text (shown to customers) |
+| `opening_hours` | Structured hours for the out-of-hours reply: `days` (ISO 1–7), `open`, `close`, optional `closed_dates` and `message`. When configured, a message outside these hours gets a deterministic "we are closed, we reopen …" reply; invalid values disable it |
 | `pricing_note` | Approved price wording; never invent prices |
 | `dashboard_port` | Local dashboard port (default `8787`) |
 | `max_concurrent` | AI calls processed in parallel (default `3`; drops to 2 under `low_memory`) |

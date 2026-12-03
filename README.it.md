@@ -132,7 +132,7 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
 - **Anti-truffa e anti-jailbreak** — non chiede mai OTP, password, documenti o pagamenti;
   ignora role-play ed estrazione del prompt; non rivela chiavi, istruzioni, file interni
   o dati di altri clienti.
-- **PDF letti e scansionati dal codice** — un PDF allegato non è mai "sicuro perché lo dice l'agente": `pdf_scan.py` lo apre, estrae testo, metadati e annotazioni e li passa al firewall come contenuto non fidato. Un PDF cifrato o illeggibile va in quarantena (la persona riceve l'istruzione di non eseguire nulla e di chiedere al titolare); un PDF senza testo è `no_text`, non "pulito". Limiti: 8 MB, 20 pagine, 30.000 caratteri, solo file dentro `~/.openclaw`, la cartella della segreteria o `GINA_ATTACHMENT_DIRS`; il testo non viene salvato su disco né nei log.
+- **PDF letti e scansionati dal codice** — un PDF allegato non è mai "sicuro perché lo dice l'agente": `pdf_scan.py` lo apre, estrae testo, metadati e annotazioni e li passa al firewall come contenuto non fidato. Un PDF cifrato o illeggibile va in quarantena (la persona riceve l'istruzione di non eseguire nulla e di chiedere al titolare); un PDF senza testo è `no_text`, non "pulito", e una scansione (una pagina che è solo un'immagine) viene letta con OCR sulle prime tre pagine, ricontrollata come `document` e consegnata solo se il firewall la lascia passare. Limiti: 8 MB, 20 pagine, 30.000 caratteri, solo file dentro `~/.openclaw`, la cartella della segreteria o `GINA_ATTACHMENT_DIRS`; il testo non viene salvato su disco né nei log.
 - **Solo argomenti dell'attività** — domande sulla vita privata del titolare, sui suoi
   social, su altre persone o compiti generici ricevono una sola riga neutra ("non sono
   abilitato a rispondere su questo") e la conversazione torna ai servizi.
@@ -216,11 +216,19 @@ contenuto; quello bloccato o non letto non arriva mai.
 | Audio | Google AI Studio (`gemini-2.5-flash`) | piano gratuito | no | `GEMINI_API_KEY` |
 | Immagini | tesseract (locale) | gratis | no | `apt install tesseract-ocr tesseract-ocr-ita` |
 | Immagini | Google AI Studio (visione) | piano gratuito | no | `GEMINI_API_KEY` |
+| PDF scansionati | pdftoppm + tesseract (locale) | gratis, nessuna rete | no | `apt install poppler-utils tesseract-ocr tesseract-ocr-ita` |
+| PDF scansionati | Google AI Studio legge il PDF | piano gratuito | no | `GEMINI_API_KEY` |
 
 L'ordine è deterministico: prima il motore locale, poi i fornitori. `python3 media.py
---engines` dice cosa è disponibile su quella macchina, `python3 doctor.py` lo riporta nel
-controllo «Vocali e immagini». I limiti dei piani gratuiti cambiano nel tempo: la pagina
-del fornitore è la fonte.
+--engines` dice cosa è disponibile su quella macchina (compreso `pdf_ocr`), `python3
+doctor.py` lo riporta nel controllo «Vocali e immagini». I limiti dei piani gratuiti
+cambiano nel tempo: la pagina del fornitore è la fonte.
+
+Un PDF **scansionato** (una foto senza livello di testo) viene renderizzato e passato
+all'OCR: senza `poppler-utils` + `tesseract-ocr` il PDF resta `no_text` e nessuno dice di
+averlo letto. Si leggono le prime tre pagine e il verdetto lo dichiara. Anche il testo
+letto con OCR passa dal firewall come `document`: se contiene istruzioni, il documento è
+bloccato esattamente come un PDF con testo.
 
 ```bash
 # sola trascrizione, senza rete
@@ -460,7 +468,8 @@ Tutti i dati dell'attività vivono in `~/.config/digital-secretary/config.json`.
 | `site_url` | Portfolio o sito web |
 | `city` | Zona di servizio |
 | `services` | Elenco dei servizi |
-| `hours` | Orari di apertura / testo fuori orario |
+| `hours` | Orari di apertura / testo fuori orario (mostrato ai clienti) |
+| `opening_hours` | Orari strutturati per la risposta fuori orario: `days` (ISO 1–7), `open`, `close`, `closed_dates` e `message` opzionali. Se configurato, un messaggio fuori orario riceve una risposta deterministica «siamo chiusi, riapriamo …»; valori non validi lo disattivano |
 | `pricing_note` | Formula prezzi approvata; non inventare prezzi |
 | `dashboard_port` | Porta locale della dashboard (default `8787`) |
 | `max_concurrent` | Chiamate AI in parallelo (default `3`; con `low_memory` scende a 2) |

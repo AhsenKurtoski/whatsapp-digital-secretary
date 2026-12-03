@@ -38,5 +38,11 @@
     "max_per_hour_per_number": 20,
     "duplicate_window_seconds": 45,
     "quiet_hours": ["21:00", "08:00"]
+  },
+  "opening_hours": {
+    "days": [1, 2, 3, 4, 5],
+    "open": "09:00",
+    "close": "18:00",
+    "closed_dates": []
   }
 }

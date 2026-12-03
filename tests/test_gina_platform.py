@@ -433,6 +433,37 @@ class StatsTests(TempBase):
         self.assertEqual(data["kpis"]["lead_conversion_rate"], 1.0)
         self.assertEqual(len(data["daily"]), stats.DAYS)
         self.assertFalse(data["empty"])
+        # L'unico lead ha ricevuto una risposta: nessuna richiesta persa.
+        self.assertEqual(data["kpis"]["leads_unanswered"], 0)
+        self.assertEqual(data["kpis"]["leads_unanswered_rate"], 0.0)
+
+    def test_lead_without_a_reply_is_counted_as_unanswered(self):
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        (self.base / "leads.jsonl").write_text(
+            json.dumps({"ts": now, "phone": "+393331112222", "score": 80}) + "\n"
+            + json.dumps({"ts": now, "phone": "+393334445555", "score": 40}) + "\n"
+            + json.dumps({"ts": now, "phone": "", "score": 10}) + "\n",
+            encoding="utf-8",
+        )
+        memory.record("+393331112222", "user", "preventivo", base=self.base)
+        memory.record("+393331112222", "assistant", "ecco", base=self.base)
+        data = stats.compute(self.base)
+        # Il lead senza numero non è attribuibile a nessuno: resta fuori.
+        self.assertEqual(data["kpis"]["leads"], 3)
+        self.assertEqual(data["kpis"]["leads_unanswered"], 1)
+        self.assertEqual(data["kpis"]["leads_unanswered_rate"], 0.5)
+
+    def test_a_conversation_taken_over_by_a_person_is_not_lost(self):
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        phone = "+393336667777"
+        (self.base / "leads.jsonl").write_text(
+            json.dumps({"ts": now, "phone": phone, "score": 60}) + "\n",
+            encoding="utf-8",
+        )
+        memory.record(phone, "user", "mi serve un preventivo", base=self.base)
+        memory.set_handoff(phone, True, base=self.base)
+        data = stats.compute(self.base)
+        self.assertEqual(data["kpis"]["leads_unanswered"], 0)
 
 
 class GdprTests(TempBase):

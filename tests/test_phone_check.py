@@ -18,6 +18,7 @@ import phone_check
 EMPTY_PROVIDERS = {
     "transcribe": {"local": False, "groq": False, "gemini": False},
     "ocr": {"tesseract": False, "gemini": False},
+    "pdf_ocr": {"local": False, "gemini": False},
     "ffmpeg": False,
     "whisper_bin": False,
     "whisper_model": False,
@@ -26,6 +27,7 @@ EMPTY_PROVIDERS = {
 READY_PROVIDERS = {
     "transcribe": {"local": True, "groq": False, "gemini": False},
     "ocr": {"tesseract": True, "gemini": False},
+    "pdf_ocr": {"local": True, "gemini": False},
     "ffmpeg": True,
     "whisper_bin": True,
     "whisper_model": True,
@@ -44,7 +46,8 @@ def collect(providers: dict, configured: bool = False, pdf: bool = False) -> dic
 class CollectTests(unittest.TestCase):
     def test_without_engines_nothing_is_ready(self):
         report = collect(EMPTY_PROVIDERS)
-        self.assertEqual(report["ready"], {"audio": "manca", "image": "manca", "pdf": "manca"})
+        self.assertEqual(report["ready"], {"audio": "manca", "image": "manca", "pdf": "manca",
+                                           "pdf_scan": "manca"})
         self.assertEqual(report["engines"]["transcribe"]["groq"], "manca")
 
     def test_ready_installation_marks_every_part(self):

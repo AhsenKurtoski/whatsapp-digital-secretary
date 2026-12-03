@@ -77,6 +77,17 @@ def compute(base: Path | None = None) -> dict:
     leads = _leads(folder)
     approvals = _approvals(folder)
     profiles = memory.conversations(500, folder)
+    # Ogni conversazione viene letta una volta sola: prima la stessa memoria era
+    # riletta per ogni giorno della serie, senza cambiare i numeri.
+    transcripts: dict[str, dict] = {}
+    for row in profiles:
+        phone = str(row.get("phone") or "")
+        if not phone:
+            continue
+        try:
+            transcripts[phone] = memory.load(phone, folder)
+        except Exception:
+            transcripts[phone] = {}
 
     quotes = [row for row in approvals if str(row.get("type")) == "quote"]
     approved_quotes = [row for row in quotes if row.get("status") == "approved"]
@@ -91,11 +102,7 @@ def compute(base: Path | None = None) -> dict:
 
     # Tempi di risposta reali: coppia user -> assistant nella stessa memoria.
     deltas: list[float] = []
-    for row in profiles:
-        try:
-            data = memory.load(row["phone"], folder)
-        except Exception:
-            continue
+    for data in transcripts.values():
         previous_user = None
         for item in data.get("transcript") or []:
             try:
@@ -117,8 +124,7 @@ def compute(base: Path | None = None) -> dict:
     for day in days:
         messages = 0
         conversations = 0
-        for row in profiles:
-            data = memory.load(row["phone"], folder) if row.get("phone") else {}
+        for data in transcripts.values():
             count = sum(1 for m in (data.get("transcript") or []) if _day(m.get("ts")) == day)
             if count:
                 conversations += 1
@@ -135,6 +141,21 @@ def compute(base: Path | None = None) -> dict:
     quotes_total = len(quotes)
     conversion = round(quotes_total / leads_total, 4) if leads_total else 0.0
     scored = [lead["score"] for lead in leads if lead["score"]]
+    # "Richiesta persa": un lead con un numero che non ha mai ricevuto una
+    # risposta del bot e non è stato preso in carico da un operatore. È una
+    # definizione verificabile sui dati presenti, non una stima: un lead senza
+    # numero non si può attribuire a nessuno e resta fuori dal conteggio.
+    replied = {
+        phone for phone, data in transcripts.items()
+        if any(m.get("role") == "assistant" and str(m.get("text") or "").strip()
+               for m in (data.get("transcript") or []))
+    }
+    handed = {str(row.get("phone") or "") for row in profiles if row.get("handoff")}
+    attributable = [lead for lead in leads if lead["phone"]]
+    unanswered = [
+        lead for lead in attributable
+        if lead["phone"] not in replied and lead["phone"] not in handed
+    ]
     return {
         "kpis": {
             "conversations": len(profiles),
@@ -148,6 +169,8 @@ def compute(base: Path | None = None) -> dict:
             "quotes_value_approved": quote_value,
             "handoffs_active": sum(1 for row in profiles if row.get("handoff")),
             "suspicious_messages": sum(1 for lead in leads if lead["suspicious"]),
+            "leads_unanswered": len(unanswered),
+            "leads_unanswered_rate": round(len(unanswered) / len(attributable), 4) if attributable else 0.0,
         },
         "daily": daily,
         "generated_at": datetime.now(config.resolve_timezone()).isoformat(timespec="seconds"),
@@ -184,6 +207,9 @@ def self_test() -> None:
         assert kpi["conversations"] == 1, kpi
         assert kpi["avg_lead_score"] == 50.0, kpi
         assert kpi["avg_response_seconds"] >= 0, kpi
+        # Il secondo lead non ha mai ricevuto una risposta: è una richiesta persa.
+        assert kpi["leads_unanswered"] == 1, kpi
+        assert kpi["leads_unanswered_rate"] == 0.5, kpi
         assert len(data["daily"]) == DAYS, data["daily"]
         assert sum(day["leads"] for day in data["daily"]) == 2, data["daily"]
     print("SELF-TEST OK")
