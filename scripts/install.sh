@@ -148,7 +148,7 @@ install -m 700 "$HERE/remote_access.py" "$BASE/remote_access.py"
 # installata, quindi devono essere presenti con i permessi privati.
 for module in lead_intel memory cache identity quotas router webhooks stats \
               conversations gdpr backup live outbound_safety outbound_queue prompt_firewall \
-              pdf_scan upgrade media channels fallback browser; do
+              pdf_scan upgrade media channels fallback browser knowledge; do
   install -m 700 "$HERE/$module.py" "$BASE/$module.py"
 done
 mkdir -p "$BASE/plugins"

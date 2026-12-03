@@ -401,6 +401,19 @@ class DashboardTests(unittest.TestCase):
     def test_contacts_endpoint_requires_token(self):
         self.expect_http_error(401, lambda: self.get("/api/contacts"))
 
+    def test_search_endpoint_requires_token(self):
+        self.expect_http_error(401, lambda: self.get("/api/search?q=preventivo"))
+
+    def test_search_endpoint_finds_a_message_and_refuses_short_queries(self):
+        phone = "+393331239999"
+        memory.record(phone, "user", "mi serve un preventivo per il cancello", base=support.BASE)
+        with self.get("/api/search?q=cancello", dashboard.DASH_TOKEN) as response:
+            data = json.loads(response.read().decode("utf-8"))
+        self.assertTrue(data["ok"], data)
+        self.assertEqual(data["data"][0]["phone"], phone)
+        self.assertIn("cancello", data["data"][0]["text"])
+        self.expect_http_error(400, lambda: self.get("/api/search?q=a", dashboard.DASH_TOKEN))
+
     def test_quote_pdf_download_requires_token(self):
         self.expect_http_error(401, lambda: self.get("/api/quotes/apr-20260101-000000-abcd.pdf"))
 

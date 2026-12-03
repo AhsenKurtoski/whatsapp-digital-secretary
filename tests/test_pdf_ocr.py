@@ -210,6 +210,36 @@ class PdfOcrTests(unittest.TestCase):
         self.assertEqual(verdict["engine"], "tesseract", verdict)
         self.assertEqual(_Gemini.seen, [])
 
+    # ── robustezza: file ostili non devono bloccare il bot ───────────────────
+    def test_garbage_pdf_is_quarantined_not_read(self):
+        path = self.tmp / "finto.pdf"
+        path.write_bytes(b"non e un pdf" * 100)
+        verdict = media.process(path)
+        self.assertFalse(verdict["read"], verdict)
+        self.assertTrue(verdict["blocked"], verdict)
+        self.assertEqual(verdict["text"], "")
+        self.assertIn("Non dire di averlo letto", media.summary(verdict))
+
+    def test_truncated_pdf_does_not_raise(self):
+        path = self.tmp / "troncato.pdf"
+        whole = pdf_scan.build_text_pdf("Preventivo 199 euro")
+        path.write_bytes(whole[: len(whole) // 2])
+        verdict = media.process(path)
+        self.assertFalse(verdict["read"], verdict)
+        self.assertEqual(verdict["text"], "")
+
+    def test_pdf_without_pages_stays_unreadable(self):
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        path = self.tmp / "vuoto.pdf"
+        with open(path, "wb") as handle:
+            writer.write(handle)
+        verdict = media.process(path)
+        self.assertEqual(verdict["status"], media.NO_TEXT, verdict)
+        self.assertFalse(verdict["read"])
+        self.assertEqual(verdict["text"], "")
+
     # ── test reale, solo dove i binari esistono ──────────────────────────────
     @unittest.skipUnless(
         __import__("shutil").which("pdftoppm") and __import__("shutil").which("tesseract"),
