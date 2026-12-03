@@ -44,6 +44,15 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - **Robustness tests**: garbage, truncated and page-less PDFs, and an injection hidden in
   a PDF annotation now have explicit cases.
 
+- **Knowledge editor in the dashboard**: the **Conoscenza** tab lists, creates,
+  edits and deletes `knowledge.json` entries. The source is mandatory (enforced on the
+  server), the text goes through the prompt firewall, the id stays stable on edit, a
+  `.bak` copy is kept and the file is written atomically with mode 0600. Writes are
+  admin-only and audited; no more hand-editing JSON.
+- **Easier install**: `scripts/install.sh` now installs `cryptography`/`pypdf` itself
+  (user pip or active venv), starts the guided setup when the business configuration is
+  missing in an interactive terminal, and prints exact PEP 668 fixes when pip is blocked.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a
