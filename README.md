@@ -254,8 +254,9 @@ provenance: a hostile page is not delivered to the model.
 - **Knowledge base with sources** (`knowledge.py`): answers come from
   `~/.openclaw/secretary/knowledge.json`. You edit it in the dashboard under
   **Conoscenza**: source is mandatory, validation runs on the server (an entry with
-  instructions is refused), a `.bak` copy is kept and you never touch the JSON by hand.
-  Every entry has a `source`. The reply carries `Fonte: …`; when no entry matches, nothing is answered and
+  instructions is refused), entries without id or broken are shown with a warning and
+  fixed in place instead of duplicated, and a `.bak` copy can be restored with one
+  button. You never touch the JSON by hand. Every entry has a `source`. The reply carries `Fonte: …`; when no entry matches, nothing is answered and
   the normal pipeline continues. Entries are scanned by the firewall, so a text that
   contains instructions is never delivered. Start from
   [`knowledge.example.json`](knowledge.example.json).
@@ -353,28 +354,16 @@ your real installation is not touched.
 ```bash
 git clone https://github.com/Nottra/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
-
-# 0. Nothing to install by hand: `install.sh` checks cryptography and pypdf and
-#    installs them (user pip, or the active venv). If the system Python is
-#    externally managed (PEP 668), it prints the two exact commands instead.
-#    On Debian/Ubuntu the quickest fix is:
-#      sudo apt install python3-cryptography python3-pypdf
-#    or create a venv and activate it before running the installer.
-
-# 1. Create the business configuration and the persona (guided wizard)
-python3 setup.py --wizard
-
-# 2. Put your AI keys in the private environment file
-install -m 600 secrets.env.example ~/.openclaw/secretary/secrets.env
-${EDITOR:-nano} ~/.openclaw/secretary/secrets.env
-
-# 3. Install dashboard, timers, plugin, remote-access helper and gateway drop-ins
-bash scripts/install.sh
-
-# 4. Open the dashboard and copy the local token when asked
-#    http://127.0.0.1:8787
-#    token: ~/.openclaw/secretary/dashboard_token
+bash install.sh
 ```
+
+One command: `install.sh` checks Python, installs `cryptography`/`pypdf` if they
+are missing, starts the guided business setup when the configuration is missing,
+installs dashboard, timers, plugin and gateway drop-ins, then prints the next
+steps. It never asks for a credit card.
+
+**New to the terminal?** Follow [`INSTALL.md`](INSTALL.md), step by step with
+screenshots-free explanations and a troubleshooting table.
 
 At this point **one command is enough**: `bash scripts/install.sh`. If the business
 configuration is missing it starts the guided wizard (only in an interactive

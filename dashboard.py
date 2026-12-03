@@ -2054,15 +2054,21 @@ class Handler(BaseHTTPRequestHandler):
             if knowledge_view is None:
                 self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
                 return
+            error = ""
             try:
-                rows = knowledge_view.load()
-                file_path = str(knowledge_view.path())
-            except Exception as exc:
-                self._json({"ok": False, "error": str(exc)[:200]}, 500)
-                return
+                rows = knowledge_view.inspect()
+            except ValueError as exc:
+                rows, error = [], str(exc)[:200]
+            try:
+                backup = knowledge_view.backup_info()
+            except Exception:
+                backup = {"exists": False, "count": 0, "modified": ""}
+            valid = [row for row in rows if row.get("valid")]
+            file_path = str(knowledge_view.path())
             self._json({"ok": True, "data": {
-                "entries": rows, "count": len(rows),
-                "path": file_path, "exists": os.path.isfile(file_path),
+                "entries": valid, "raw": rows, "count": len(valid),
+                "problems": len(rows) - len(valid), "backup": backup,
+                "path": file_path, "exists": os.path.isfile(file_path), "error": error,
             }})
             return
         if path == "/api/usage":
@@ -2219,7 +2225,7 @@ class Handler(BaseHTTPRequestHandler):
         admin_only = {
             "/api/users", "/api/users/revoke", "/api/webhooks", "/api/webhooks/remove",
             "/api/webhooks/test", "/api/gdpr/delete", "/api/gdpr/export", "/api/model/apply",
-            "/api/knowledge/save", "/api/knowledge/delete",
+            "/api/knowledge/save", "/api/knowledge/delete", "/api/knowledge/restore",
         }
         if path in admin_only and identity_store is not None and not identity_store.role_allows(
             getattr(self, "role", "viewer"), "admin"
@@ -2237,8 +2243,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
                 return
             data = self._json_body()
+            index = data.get("index")
+            if index in ("", None):
+                index = None
             try:
-                result = knowledge_view.upsert(data)
+                result = knowledge_view.upsert(data, index=index)
             except ValueError as exc:
                 self._json({"ok": False, "error": str(exc)[:200]}, 400)
                 return
@@ -2255,8 +2264,11 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
                 return
             data = self._json_body()
+            index = data.get("index")
+            if index in ("", None):
+                index = None
             try:
-                result = knowledge_view.remove(str(data.get("id") or ""))
+                result = knowledge_view.remove(str(data.get("id") or ""), index=index)
             except ValueError as exc:
                 self._json({"ok": False, "error": str(exc)[:200]}, 400)
                 return
@@ -2264,6 +2276,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._json({"ok": False, "error": "cancellazione non riuscita: " + str(exc)[:160]}, 500)
                 return
             self._audit("knowledge.delete", str(result.get("removed") or "")[:80], True)
+            self._json(result)
+            return
+        if path == "/api/knowledge/restore":
+            if knowledge_view is None:
+                self._discard_body()
+                self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
+                return
+            try:
+                result = knowledge_view.restore_backup()
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 400)
+                return
+            except Exception as exc:
+                self._json({"ok": False, "error": "ripristino non riuscito: " + str(exc)[:160]}, 500)
+                return
+            self._audit("knowledge.restore", f"{result.get('count', 0)} voci", True)
             self._json(result)
             return
         if path == "/api/restart":

@@ -364,6 +364,11 @@ fi
 echo "dashboard: http://127.0.0.1:$DASHBOARD_PORT"
 echo "token:     $BASE/dashboard_token"
 echo
+echo "Prossimi passi:"
+echo "  1. Apri http://127.0.0.1:$DASHBOARD_PORT e incolla il token quando lo chiede."
+echo "  2. Prova vocali, foto e PDF dal telefono: python3 $BASE/phone_check.py"
+echo "  3. Scheda Conoscenza: aggiungi listino e FAQ con la fonte, senza toccare il JSON."
+echo
 echo "Diagnosi installazione:" || true
 "$PYTHON" "$BASE/doctor.py" --short || true
 current_user="${USER:-$(id -un 2>/dev/null || true)}"

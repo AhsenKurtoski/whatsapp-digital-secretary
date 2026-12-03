@@ -53,6 +53,20 @@ project adheres to [Semantic Versioning](https://semver.org/).
   (user pip or active venv), starts the guided setup when the business configuration is
   missing in an interactive terminal, and prints exact PEP 668 fixes when pip is blocked.
 
+- **Invalid knowledge entries are visible and repairable**: the **Conoscenza** tab now
+  lists entries without id, with missing source/text or with a duplicate id, with the
+  exact problem. Editing uses the file position, so a hand-written entry is updated in
+  place and gets an id instead of becoming a duplicate; non-object entries are preserved
+  until deleted. Adds one-click **restore** from `knowledge.json.bak` (the backup is not
+  consumed, a broken backup is refused) with `knowledge.restore` in the audit log.
+- **Beginner installation**: a root `install.sh` is the single entry point (same behaviour
+  as `scripts/install.sh`, with `--help` and next steps at the end), and `INSTALL.md` walks
+  from zero to the first phone test with a troubleshooting table. README quick starts now
+  use the one command.
+- **SEO for AI discovery**: the site build now writes `llms.txt` (site name, description,
+  page list, author) and `seo_audit.py` fails if it is missing, off-domain or still holds
+  placeholders.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a

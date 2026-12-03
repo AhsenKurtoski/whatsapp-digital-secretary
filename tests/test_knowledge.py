@@ -182,6 +182,88 @@ class KnowledgeEditingTests(unittest.TestCase):
         self.assertTrue((self.tmp / "knowledge.json.bak").is_file())
 
 
+class KnowledgeRepairTests(unittest.TestCase):
+    """Voci scritte a mano senza id/rotte: avvisi, aggiornamento in place, ripristino."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="kb-repair-"))
+        self.file = self.tmp / "knowledge.json"
+        patch = mock.patch.object(knowledge, "path", lambda base=None: self.file)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def write(self, entries):
+        self.file.write_text(json.dumps({"entries": entries}, ensure_ascii=False), encoding="utf-8")
+
+    def test_inspect_shows_entries_without_id_and_with_missing_source(self):
+        self.write([
+            {"title": "Vecchia voce", "text": "Sito 500 euro.", "keywords": ["sito"]},
+            {"text": "Senza fonte.", "source": ""},
+            "una stringa",
+        ])
+        rows = knowledge.inspect()
+        self.assertEqual(len(rows), 3)
+        self.assertFalse(rows[0]["valid"])
+        self.assertIn("Senza id", " ".join(rows[0]["problems"]))
+        self.assertIn("Fonte mancante", " ".join(rows[1]["problems"]))
+        self.assertIn("Non è un oggetto JSON", " ".join(rows[2]["problems"]))
+        self.assertEqual(rows[2]["index"], 2)
+
+    def test_editing_by_index_assigns_an_id_without_duplicating(self):
+        self.write([{"title": "Vecchia voce", "text": "Sito 500 euro.", "source": "listino 2025"}])
+        result = knowledge.upsert({
+            "title": "Vecchia voce", "text": "Sito 600 euro.", "source": "listino 2026",
+            "keywords": ["sito"],
+        }, index=0)
+        self.assertEqual(result["entry"]["id"], "vecchia-voce")
+        rows = knowledge.inspect()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["text"], "Sito 600 euro.")
+        self.assertEqual(rows[0]["source"], "listino 2026")
+        self.assertTrue(rows[0]["valid"])
+
+    def test_updating_preserves_other_invalid_entries(self):
+        self.write(["stringa rotta", {"text": "Senza fonte."}])
+        knowledge.upsert({
+            "title": "Nuova", "text": "Sito 600.", "source": "listino 2026",
+        }, index=1)
+        with self.file.open(encoding="utf-8") as handle:
+            data = json.load(handle)
+        self.assertEqual(data["entries"][0], "stringa rotta")
+        self.assertEqual(data["entries"][1]["source"], "listino 2026")
+
+    def test_a_duplicate_id_is_refused(self):
+        self.write([
+            {"id": "listino", "text": "Sito 500.", "source": "2025"},
+            {"id": "listino", "text": "Sito 600.", "source": "2026"},
+        ])
+        with self.assertRaisesRegex(ValueError, "Id già usato"):
+            knowledge.upsert({"id": "listino", "text": "Sito 700.", "source": "2027"}, index=1)
+
+    def test_delete_by_index_removes_the_right_entry(self):
+        self.write([{"text": "Prima.", "source": "a"}, {"text": "Seconda.", "source": "b"}])
+        knowledge.remove(index=0)
+        self.assertEqual([row["text"] for row in knowledge.inspect()], ["Seconda."])
+
+    def test_restore_brings_back_the_previous_file_and_keeps_the_backup(self):
+        self.write([{"id": "vecchia", "text": "Sito 500.", "source": "2025"}])
+        knowledge.upsert({"id": "nuova", "text": "Sito 700.", "source": "2026"})
+        self.assertTrue((self.tmp / "knowledge.json.bak").is_file())
+        self.assertEqual({row["id"] for row in knowledge.load()}, {"vecchia", "nuova"})
+
+        result = knowledge.restore_backup()
+        self.assertEqual(result["count"], 1)
+        self.assertEqual([row["id"] for row in knowledge.load()], ["vecchia"])
+        self.assertTrue((self.tmp / "knowledge.json.bak").is_file())
+        self.assertEqual(knowledge.backup_info()["count"], 1)
+
+    def test_restore_refuses_a_missing_or_broken_backup(self):
+        with self.assertRaisesRegex(ValueError, "Nessun backup"):
+            knowledge.restore_backup()
+        (self.tmp / "knowledge.json.bak").write_text("{rotto", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "non è JSON valido"):
+            knowledge.restore_backup()
+
 class KnowledgeInLiveTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="kb-live-"))
