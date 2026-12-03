@@ -572,6 +572,14 @@ bridge Apps Script, plugin di guardia e generazione di un PDF reale):
 bash scripts/verify.sh
 ```
 
+Dopo ogni deploy, un comando controlla il sito pubblico davvero — tag Google,
+canonical, header di sicurezza, robots, ogni URL della sitemap, `llms.txt`,
+`security.txt` e Googlebot:
+
+```bash
+python3 production_check.py
+```
+
 I singoli comandi:
 
 ```bash
@@ -582,6 +590,7 @@ python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
 python3 site_build.py --self-test
 python3 seo_audit.py --self-test
+python3 production_check.py --self-test
 python3 -m unittest discover -s tests -p 'test_site.py' -v
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat
