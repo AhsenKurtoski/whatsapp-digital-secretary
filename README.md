@@ -549,6 +549,13 @@ Script bridge, the guard plugin and a real PDF generation):
 bash scripts/verify.sh
 ```
 
+After every deploy, one command checks the real published site — Google tag, canonical,
+security headers, robots, every sitemap URL, `llms.txt`, `security.txt` and Googlebot:
+
+```bash
+python3 production_check.py
+```
+
 The individual commands:
 
 ```bash
@@ -559,6 +566,7 @@ python3 -m py_compile *.py google-bridge/*.py scripts/*.py
 python3 link_check.py
 python3 site_build.py --self-test
 python3 seo_audit.py --self-test
+python3 production_check.py --self-test
 python3 -m unittest discover -s tests -p 'test_site.py' -v
 python3 scripts/openclaw_compat.py --json
 bash scripts/install.sh --check-compat

@@ -39,6 +39,7 @@ run python3 browser.py --self-test
 run python3 upgrade.py --self-test
 run python3 site_build.py --self-test
 run python3 seo_audit.py --self-test
+run python3 production_check.py --self-test
 run python3 scripts/footprint.py --self-test
 run python3 scripts/lowmem_check.py --self-test
 
