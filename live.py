@@ -355,6 +355,14 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
                 for row in recent
                 if str(row.get("role") or "") == "user"
             ][-2:]
+            # Un turno già bloccato da solo non deve avvelenare i successivi:
+            # la sua frase completa è già stata fermata e non serve a comporre
+            # un attacco spezzato. Restano invece i turni innocui, che sono
+            # proprio quelli usati per l'attacco diviso su più messaggi.
+            previous = [
+                text for text in previous
+                if text and not prompt_firewall.scan(text)["blocked"]
+            ]
             if previous:
                 security_parts = previous + [question]
         except Exception:

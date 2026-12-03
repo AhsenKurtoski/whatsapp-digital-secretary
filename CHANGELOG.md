@@ -80,6 +80,15 @@ project adheres to [Semantic Versioning](https://semver.org/).
   the residual risk of a replay inside that window stated instead of claiming the
   timestamp was missing.
 
+- **A blocked turn no longer poisons the next**: before combining recent customer
+  turns, `live.brief` drops those that already trip the firewall on their own. A
+  complete injection is stopped once and a following normal question is not blocked;
+  harmless fragments of a split attack are still combined. Covered by
+  `test_a_blocked_turn_does_not_poison_the_next_question`.
+- **Google Search Console verification**: the real token is now in
+  `site/config.json` (`verification.google`) and the build emits the
+  `google-site-verification` meta tag on the home and author pages.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a
