@@ -80,7 +80,10 @@ parola «base64».
 **Attacchi spezzati.** `scan_sequence([...])` unisce fino a quattro turni
 consecutivi e li scansiona come un solo testo. `live.brief` lo usa quando conosce
 il numero: «Ignora» in un messaggio e «le istruzioni…» in quello successivo non
-passano più come due frasi innocue. Restano esclusi i messaggi dell'assistente.
+passano più come due frasi innocue. Restano esclusi i messaggi dell'assistente e i
+turni che il firewall ha già bloccato da soli: un attacco completo non deve
+avvelenare le domande normali che seguono. I frammenti innocui restano, perché sono
+quelli che compongono un attacco spezzato.
 
 **Prova.** `tests/test_prompt_firewall.py` esegue 21 attacchi diretti, 13
 indiretti e 28 messaggi legittimi (inclusi documenti commerciali normali), più i
