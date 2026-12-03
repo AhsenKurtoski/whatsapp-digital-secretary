@@ -343,8 +343,25 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
     result = lead_intel.classify(question)
     # Livello deterministico contro la prompt injection: se il messaggio chiede
     # istruzioni, segreti o cambio di ruolo, il modello riceve una istruzione
-    # esplicita di rifiuto (la persona resta la difesa principale).
-    security = prompt_firewall.scan(question, source=source)
+    # esplicita di rifiuto (la persona resta la difesa principale). Con un
+    # numero conosciuto si uniscono gli ultimi turni del cliente: «Ignora» in un
+    # messaggio e «le istruzioni» in quello dopo sono lo stesso attacco.
+    security_parts = [question]
+    if phone:
+        try:
+            recent = memory.transcript(phone, limit=6, redact=False, base=base)
+            previous = [
+                str(row.get("text") or "")
+                for row in recent
+                if str(row.get("role") or "") == "user"
+            ][-2:]
+            if previous:
+                security_parts = previous + [question]
+        except Exception:
+            # Un archivio illeggibile non deve impedire la risposta né
+            # trasformare un errore tecnico in un sospetto.
+            pass
+    security = prompt_firewall.scan_sequence(security_parts, source=source)
 
     language = str(result.get("language") or "it")
 
