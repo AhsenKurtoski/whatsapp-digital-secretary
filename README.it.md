@@ -280,8 +280,9 @@ con provenienza `web`: una pagina che contiene istruzioni non viene consegnata a
 - **Base di conoscenza con fonti** (`knowledge.py`): le risposte vengono da
   `~/.openclaw/secretary/knowledge.json`. Si modifica dalla dashboard, scheda
   **Conoscenza**: la fonte è obbligatoria, la validazione gira sul server (una voce con
-  istruzioni viene rifiutata), resta una copia `.bak` e non serve toccare il JSON a mano.
-  Ogni voce ha la sua `source`. La risposta porta `Fonte: …`; se nessuna voce è pertinente non si risponde e
+  istruzioni viene rifiutata), le voci senza id o rotte sono mostrate con un avviso e
+  corrette sul posto invece di duplicarle, e la copia `.bak` si ripristina con un
+  pulsante. Non serve toccare il JSON a mano. Ogni voce ha la sua `source`. La risposta porta `Fonte: …`; se nessuna voce è pertinente non si risponde e
   la pipeline continua come prima. Le voci passano dal firewall: un testo con istruzioni
   non arriva mai al modello. Esempio in
   [`knowledge.example.json`](knowledge.example.json).
@@ -371,28 +372,16 @@ inviato nulla e la tua installazione reale non viene toccata.
 ```bash
 git clone https://github.com/AhsenKurtoski/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
-
-# 0. Niente da installare a mano: `install.sh` controlla cryptography e pypdf e
-#    li installa (pip utente o venv attivo). Se il Python di sistema è
-#    externally managed (PEP 668) stampa i due comandi esatti.
-#    Su Debian/Ubuntu la via più rapida è:
-#      sudo apt install python3-cryptography python3-pypdf
-#    oppure crea un venv e attivalo prima di lanciare l'installer.
-
-# 1. Crea la configurazione dell'attività e la persona del bot (procedura guidata)
-python3 setup.py --wizard
-
-# 2. Inserisci le chiavi AI nel file privato
-install -m 600 secrets.env.example ~/.openclaw/secretary/secrets.env
-${EDITOR:-nano} ~/.openclaw/secretary/secrets.env
-
-# 3. Installa dashboard, timer, plugin, helper di accesso remoto e drop-in del gateway
-bash scripts/install.sh
-
-# 4. Apri la dashboard e copia il token locale quando richiesto
-#    http://127.0.0.1:8787
-#    token: ~/.openclaw/secretary/dashboard_token
+bash install.sh
 ```
+
+Un comando solo: `install.sh` controlla Python, installa `cryptography`/`pypdf`
+se mancano, avvia la procedura guidata dell'attività quando la configurazione
+manca, installa dashboard, timer, plugin e drop-in del gateway, poi stampa i
+prossimi passi. Non chiede mai una carta di credito.
+
+**Non hai mai usato il terminale?** Segui [`INSTALL.md`](INSTALL.md): passo per
+passo, con la tabella degli errori comuni.
 
 A questo punto basta **un comando**: `bash scripts/install.sh`. Se manca la
 configurazione dell'attività avvia la procedura guidata (solo in un terminale

@@ -40,7 +40,7 @@ class SiteBuildTests(unittest.TestCase):
         self.assertIn("SoftwareApplication", index)
         self.assertNotIn("{{", index)
         for name in ("privacy.html", "termini.html", "404.html", "sitemap.xml", "robots.txt",
-                     "_headers", "vercel.json"):
+                     "llms.txt", "_headers", "vercel.json"):
             self.assertTrue((self.out / name).is_file(), name)
         self.assertTrue((self.out / ".well-known" / "security.txt").is_file())
         self.assertTrue((self.out / "assets" / "og.jpg").is_file())
@@ -53,6 +53,10 @@ class SiteBuildTests(unittest.TestCase):
         self.assertFalse((self.out / "assets" / "dashboard.png").exists())
         robots = (self.out / "robots.txt").read_text(encoding="utf-8")
         self.assertIn("Sitemap: https://example.com/sitemap.xml", robots)
+        llms = (self.out / "llms.txt").read_text(encoding="utf-8")
+        self.assertTrue(llms.startswith("# "))
+        self.assertIn("https://example.com/privacy.html", llms)
+        self.assertNotIn("{{", llms)
         headers = (self.out / "_headers").read_text(encoding="utf-8")
         self.assertIn("Content-Security-Policy", headers)
         self.assertIn("Strict-Transport-Security", headers)

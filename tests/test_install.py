@@ -71,6 +71,16 @@ class InstallerTests(unittest.TestCase):
         if not shutil.which("install"):
             self.skipTest("install non disponibile")
 
+    def test_root_installer_is_the_single_entry_point(self):
+        done = subprocess.run(
+            [self.bash, str(ROOT / "install.sh"), "--help"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("bash install.sh", done.stdout)
+        self.assertIn("INSTALL.md", done.stdout)
+        self.assertIn("--with-timer", done.stdout)
+
     def test_installer_copies_remote_access_with_private_mode(self):
         with tempfile.TemporaryDirectory(prefix="secretary-install-") as tmp:
             tmp_path = Path(tmp)

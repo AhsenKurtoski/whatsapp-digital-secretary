@@ -18,6 +18,8 @@ run() {
 }
 
 run python3 -m py_compile *.py google-bridge/*.py scripts/*.py
+run bash -n install.sh
+run bash -n scripts/install.sh
 run python3 link_check.py
 run python3 scripts/version_check.py
 run python3 -m unittest discover -s tests

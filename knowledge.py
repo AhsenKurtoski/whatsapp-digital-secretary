@@ -41,6 +41,7 @@ import sys
 import tempfile
 import threading
 import unicodedata
+from datetime import datetime
 from pathlib import Path
 
 import config
@@ -205,11 +206,13 @@ def validate(item) -> dict:
     }
 
 
-def _read_raw(base: Path | None = None) -> list[dict]:
+def _read_raw(base: Path | None = None) -> list:
     """Voci così come sono nel file, anche quelle non valide.
 
     Serve a non cancellare una voce scritta a mano che `load()` scarta: chi
-    salva dalla dashboard deve aggiornare solo la voce scelta.
+    salva dalla dashboard deve aggiornare solo la voce scelta. Gli elementi non
+    oggetto (stringhe, numeri) restano nel file finché il titolare non li
+    cancella dalla dashboard.
     """
     target = path(base)
     try:
@@ -223,13 +226,13 @@ def _read_raw(base: Path | None = None) -> list[dict]:
     raw = data.get("entries") if isinstance(data, dict) else data
     if not isinstance(raw, list):
         raise ValueError("knowledge.json non contiene una lista di voci: non lo sovrascrivo.")
-    return [item for item in raw if isinstance(item, dict)]
+    return list(raw)
 
 
-def _write_raw(entries: list[dict], base: Path | None = None) -> None:
+def _write_raw(entries: list, base: Path | None = None, keep_backup: bool = True) -> None:
     target = path(base)
     target.parent.mkdir(parents=True, exist_ok=True)
-    if target.is_file():
+    if keep_backup and target.is_file():
         try:
             shutil.copy2(target, target.with_name(target.name + ".bak"))
         except OSError:
@@ -250,6 +253,96 @@ def _write_raw(entries: list[dict], base: Path | None = None) -> None:
             pass
 
 
+def inspect(base: Path | None = None) -> list[dict]:
+    """Tutte le voci, comprese quelle senza id o non valide, con i problemi.
+
+    La dashboard le mostra con un avviso invece di nasconderle: una voce rotta
+    scritta a mano non deve sparire né essere duplicata al primo salvataggio.
+    """
+    rows: list[dict] = []
+    seen: dict[str, int] = {}
+    for index, item in enumerate(_read_raw(base)):
+        row = {
+            "index": index, "id": "", "title": "", "text": "", "source": "",
+            "keywords": [], "valid": False, "problems": [],
+        }
+        if not isinstance(item, dict):
+            row["title"] = str(item)[:80]
+            row["problems"] = ["Non è un oggetto JSON: cancellala o riscrivila."]
+            rows.append(row)
+            continue
+        identifier = str(item.get("id") or "").strip()
+        title = str(item.get("title") or "").strip()
+        text = str(item.get("text") or "").strip()
+        source = str(item.get("source") or "").strip()
+        raw_keywords = item.get("keywords")
+        keywords = [str(word) for word in raw_keywords] if isinstance(raw_keywords, list) else []
+        problems: list[str] = []
+        if not identifier:
+            problems.append("Senza id: ne verrà assegnato uno al salvataggio.")
+        elif not ID_RE.match(identifier):
+            problems.append("Id non valido: verrà corretto al salvataggio.")
+        elif identifier in seen:
+            problems.append(f"Id duplicato (anche la voce {seen[identifier] + 1}).")
+        if not text:
+            problems.append("Testo mancante.")
+        elif len(text) > MAX_TEXT:
+            problems.append(f"Testo oltre {MAX_TEXT} caratteri.")
+        if not source:
+            problems.append("Fonte mancante.")
+        if raw_keywords is not None and not isinstance(raw_keywords, list):
+            problems.append("Parole chiave non valide: saranno ignorate.")
+        if text:
+            security = prompt_firewall.scan(" ".join([title, text]), source="document")
+            if security["blocked"]:
+                problems.append("Contiene istruzioni per l'assistente: va riformulata.")
+        if identifier and identifier not in seen:
+            seen[identifier] = index
+        row.update({
+            "id": identifier, "title": title, "text": text[:MAX_TEXT],
+            "source": source, "keywords": keywords, "problems": problems,
+            "valid": not problems,
+        })
+        rows.append(row)
+    return rows
+
+
+def backup_info(base: Path | None = None) -> dict:
+    """Stato di knowledge.json.bak, per il pulsante di ripristino."""
+    target = path(base).with_name(path(base).name + ".bak")
+    if not target.is_file():
+        return {"exists": False, "count": 0, "modified": ""}
+    try:
+        modified = datetime.fromtimestamp(target.stat().st_mtime).isoformat(timespec="seconds")
+    except OSError:
+        modified = ""
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        raw = data.get("entries") if isinstance(data, dict) else data
+        count = len(raw) if isinstance(raw, list) else 0
+        return {"exists": True, "count": count, "modified": modified}
+    except Exception:
+        return {"exists": True, "count": 0, "modified": modified, "error": "backup non leggibile"}
+
+
+def restore_backup(base: Path | None = None) -> dict:
+    """Ripristina knowledge.json.bak senza consumare il backup stesso."""
+    target = path(base)
+    backup = target.with_name(target.name + ".bak")
+    if not backup.is_file():
+        raise ValueError("Nessun backup da ripristinare: knowledge.json.bak non esiste.")
+    try:
+        data = json.loads(backup.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError("Il backup non è JSON valido: non lo ripristino.") from exc
+    raw = data.get("entries") if isinstance(data, dict) else data
+    if not isinstance(raw, list):
+        raise ValueError("Il backup non contiene una lista di voci: non lo ripristino.")
+    with _WRITE_LOCK:
+        _write_raw(list(raw), base, keep_backup=False)
+    return {"ok": True, "count": len(raw), "restored_from": str(backup)}
+
+
 def save_entries(entries: list[dict], base: Path | None = None) -> dict:
     """Scrive l'intero file dopo aver validato ogni voce."""
     clean = [validate(item) for item in entries]
@@ -257,46 +350,87 @@ def save_entries(entries: list[dict], base: Path | None = None) -> dict:
     return {"ok": True, "count": len(clean), "path": str(path(base))}
 
 
-def upsert(item, base: Path | None = None) -> dict:
-    """Aggiunge o aggiorna una voce, senza toccare le altre."""
+def upsert(item, base: Path | None = None, *, index: int | None = None) -> dict:
+    """Aggiunge o aggiorna una voce, senza toccare le altre.
+
+    Con `index` aggiorna quella posizione del file, anche se non ha id: è così
+    che una voce scritta a mano non diventa un doppione.
+    """
     with _WRITE_LOCK:
         raw = _read_raw(base)
         entry = validate(item)
         wanted = str(item.get("id") or "").strip()
-        index = next(
-            (i for i, row in enumerate(raw) if wanted and str(row.get("id") or "") == wanted),
-            None,
-        )
+        target = None
+        if index is not None:
+            try:
+                position = int(index)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Posizione della voce non valida.") from exc
+            if position < 0 or position >= len(raw):
+                raise ValueError("Voce non trovata: aggiorna la pagina e riprova.")
+            target = position
+        elif wanted:
+            target = next(
+                (i for i, row in enumerate(raw)
+                 if isinstance(row, dict) and str(row.get("id") or "") == wanted),
+                None,
+            )
         if not entry["id"]:
             base_id = _slug(entry["title"] or entry["text"][:40])
-            taken = {str(row.get("id") or "") for row in raw}
+            taken = {
+                str(row.get("id") or "") for i, row in enumerate(raw)
+                if i != target and isinstance(row, dict)
+            }
             candidate, attempt = base_id, 2
             while candidate in taken:
                 candidate = f"{base_id[:76]}-{attempt}"
                 attempt += 1
             entry["id"] = candidate
-        if index is None:
+        elif target is not None and wanted:
+            duplicate = any(
+                isinstance(row, dict) and str(row.get("id") or "") == wanted
+                for i, row in enumerate(raw) if i != target
+            )
+            if duplicate:
+                raise ValueError("Id già usato da un'altra voce: correggi l'id o aggiorna quella voce.")
+        if target is None:
             if len(raw) >= MAX_ENTRIES:
                 raise ValueError(f"Massimo {MAX_ENTRIES} voci: cancella quelle che non servono.")
             raw.append(entry)
         else:
-            raw[index] = entry
+            raw[target] = entry
         _write_raw(raw, base)
         return {"ok": True, "entry": entry, "count": len(raw)}
 
 
-def remove(identifier: str, base: Path | None = None) -> dict:
-    """Cancella una voce per id. Non tocca le altre."""
-    identifier = str(identifier or "").strip()
-    if not identifier:
-        raise ValueError("Voce mancante.")
+def remove(identifier: str = "", base: Path | None = None, *, index: int | None = None) -> dict:
+    """Cancella una voce per id o per posizione. Non tocca le altre."""
     with _WRITE_LOCK:
         raw = _read_raw(base)
-        kept = [row for row in raw if str(row.get("id") or "") != identifier]
-        if len(kept) == len(raw):
+        target = None
+        if index is not None:
+            try:
+                position = int(index)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Posizione della voce non valida.") from exc
+            if position < 0 or position >= len(raw):
+                raise ValueError("Voce non trovata: aggiorna la pagina e riprova.")
+            target = position
+        else:
+            identifier = str(identifier or "").strip()
+            if not identifier:
+                raise ValueError("Voce mancante.")
+            target = next(
+                (i for i, row in enumerate(raw)
+                 if isinstance(row, dict) and str(row.get("id") or "") == identifier),
+                None,
+            )
+        if target is None:
             raise ValueError("Voce non trovata: aggiorna la pagina.")
-        _write_raw(kept, base)
-        return {"ok": True, "removed": identifier, "count": len(kept)}
+        removed = raw.pop(target)
+        removed_id = str(removed.get("id") or "") if isinstance(removed, dict) else ""
+        _write_raw(raw, base)
+        return {"ok": True, "removed": removed_id or f"index:{target}", "count": len(raw)}
 
 
 def self_test() -> int:

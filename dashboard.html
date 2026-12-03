@@ -655,11 +655,14 @@ select option{background:#081420}
             </div>
             <div class="row" style="gap:8px;flex-wrap:wrap">
               <span class="chip mono" id="kbPath">knowledge.json</span>
+              <span class="chip" id="kbBackup" hidden>—</span>
               <button class="btn" id="kbRefresh" type="button">↻ Aggiorna</button>
+              <button class="btn" id="kbRestore" type="button" hidden>Ripristina backup</button>
               <button class="btn primary" id="kbNew" type="button">＋ Nuova voce</button>
             </div>
           </div>
-          <div class="table-wrap"><table><thead><tr><th>Voce</th><th>Parole chiave</th><th>Testo</th><th>Fonte</th><th>Azioni</th></tr></thead><tbody id="kbBody"></tbody></table></div>
+          <p class="hint" id="kbFileError" hidden></p>
+          <div class="table-wrap"><table><thead><tr><th>Voce</th><th>Parole chiave</th><th>Testo</th><th>Fonte</th><th>Stato</th><th>Azioni</th></tr></thead><tbody id="kbBody"></tbody></table></div>
         </div>
         <div class="card span12" id="kbFormCard" hidden>
           <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:10px">
@@ -675,6 +678,7 @@ select option{background:#081420}
             <div class="field span12"><label class="label" for="kbKeywords">Parole chiave (separate da virgola)</label><input class="input" id="kbKeywords" maxlength="400" autocomplete="off" placeholder="sito, prezzo, costo"></div>
             <div class="field span12"><label class="label" for="kbText">Testo della risposta *</label><textarea id="kbText" rows="4" maxlength="2000" placeholder="Sito vetrina: da 600 euro IVA esclusa."></textarea></div>
           </div>
+          <p class="hint" id="kbIssues" hidden></p>
           <div class="row" style="margin-top:10px">
             <button class="btn primary" id="kbSave" type="button">Salva voce</button>
             <button class="btn ghost" id="kbDelete" type="button" hidden>Cancella</button>
@@ -1289,35 +1293,54 @@ function renderQuotes(d){
     return `<tr><td class="muted">${fmtDate(x.created_at)}</td><td class="mono">${esc(x.number||'—')}</td><td>${esc(x.client||'—')}<div class="muted" style="font-size:11px">${esc(x.email||'')}</div></td><td>${esc(moneyText(x.total,x.currency))}</td><td>${quoteExpiry(x)}</td><td>${quoteStatusChip(x)}</td><td><div class="row" style="gap:6px;flex-wrap:wrap">${pdf}${email}${dup}</div></td></tr>`;
   }).join('') : `<tr><td colspan="7" class="empty">${q?'Nessun preventivo corrisponde alla ricerca.':'Nessun preventivo. Creane uno demo per vedere il layout.'}</td></tr>`;
 }
-let kbEditing='';
+let kbEditing=null;
 async function loadKnowledge(){
   try{
     const r=await api('/api/knowledge');
     renderKnowledge(r.data||{});
   }catch(e){
     if(e.message==='auth') return;
-    $('kbBody').innerHTML=`<tr><td colspan="5" class="empty">${esc(t('kb.loadError'))}: ${esc(e.message)}</td></tr>`;
+    $('kbBody').innerHTML=`<tr><td colspan="6" class="empty">${esc(t('kb.loadError'))}: ${esc(e.message)}</td></tr>`;
   }
 }
 function renderKnowledge(d){
   state.knowledge=d||{};
-  const file=$('kbPath'); if(file) file.textContent=(d&&d.path)?String(d.path).split(/[\\/]/).pop():'knowledge.json';
+  const file=$('kbPath');
+  if(file) file.textContent=(d&&d.path)?String(d.path).split(/[\\/]/).pop():'knowledge.json';
   const canWrite=!!(state.me&&state.me.can_write);
   if($('kbNew')) $('kbNew').hidden=!canWrite;
-  const rows=(d&&d.entries)||[];
+  const backup=d.backup||{};
+  if($('kbBackup')){
+    $('kbBackup').hidden=!backup.exists;
+    $('kbBackup').textContent=backup.exists
+      ? `${t('kb.backup')}: ${backup.modified?fmtDate(backup.modified):'—'} · ${backup.count||0}`
+      : '';
+    $('kbBackup').title=t('kb.backupHint');
+  }
+  if($('kbRestore')) $('kbRestore').hidden=!(canWrite&&backup.exists);
+  if($('kbFileError')){
+    $('kbFileError').hidden=!(d&&d.error);
+    $('kbFileError').textContent=d&&d.error?`${t('kb.fileError')} ${d.error}`:'';
+  }
+  const rows=(d&&d.raw)||[];
   const body=$('kbBody'); if(!body) return;
   body.innerHTML=rows.length?rows.map(row=>{
+    const problems=row.problems||[];
+    const status=problems.length
+      ? `<span class="chip" title="${esc(problems.join(' · '))}">${esc(t('kb.warn'))}</span><div class="muted" style="font-size:11px;margin-top:2px">${esc(problems.join(' · '))}</div>`
+      : `<span class="chip ok">${esc(t('kb.ok'))}</span>`;
     const source=row.source?esc(row.source):`<span class="chip">${esc(t('kb.noSource'))}</span>`;
-    const actions=canWrite?`<button class="btn ghost" data-kb-edit="${esc(row.id)}" type="button">${esc(t('kb.edit'))}</button>
-      <button class="btn ghost" data-kb-del="${esc(row.id)}" type="button">${esc(t('kb.delete'))}</button>`:'—';
-    return `<tr><td><b>${esc(row.title||row.id)}</b></td>
+    const actions=canWrite?`<button class="btn ghost" data-kb-edit="${row.index}" type="button">${esc(t('kb.edit'))}</button>
+      <button class="btn ghost" data-kb-del="${row.index}" type="button">${esc(t('kb.delete'))}</button>`:'—';
+    const label=row.title||row.text||row.id||`#${row.index+1}`;
+    return `<tr><td><b>${esc(label)}</b></td>
       <td class="muted">${esc((row.keywords||[]).join(', ')||'—')}</td>
-      <td>${esc(row.text||'')}</td><td>${source}</td><td>${actions}</td></tr>`;
-  }).join(''):`<tr><td colspan="5" class="empty">${esc(t('kb.empty'))}</td></tr>`;
+      <td>${esc(row.text||'')}</td><td>${source}</td><td>${status}</td><td>${actions}</td></tr>`;
+  }).join(''):`<tr><td colspan="6" class="empty">${esc(t('kb.empty'))}</td></tr>`;
 }
 function openKnowledgeForm(row){
   if(!(state.me&&state.me.can_write)) return;
-  kbEditing=(row&&row.id)||'';
+  kbEditing=row?{index:row.index,id:row.id||''}:null;
   $('kbFormCard').hidden=false;
   $('kbFormTitle').textContent=kbEditing?t('kb.editTitle'):t('kb.new');
   $('kbTitle').value=(row&&row.title)||'';
@@ -1326,6 +1349,12 @@ function openKnowledgeForm(row){
   $('kbText').value=(row&&row.text)||'';
   $('kbDelete').hidden=!kbEditing;
   $('kbState').textContent='';
+  const issues=$('kbIssues');
+  if(issues){
+    const problems=(row&&row.problems)||[];
+    issues.hidden=!problems.length;
+    issues.textContent=problems.length?`${t('kb.problems')} ${problems.join(' · ')}`:'';
+  }
   $('kbSource').focus();
 }
 async function saveKnowledge(){
@@ -1334,34 +1363,47 @@ async function saveKnowledge(){
   const btn=$('kbSave'); btn.disabled=true; const old=btn.textContent; btn.textContent='…';
   try{
     await api('/api/knowledge/save',{method:'POST',body:JSON.stringify({
-      id:kbEditing||undefined,title:$('kbTitle').value,source,text,
-      keywords:$('kbKeywords').value,
+      id:(kbEditing&&kbEditing.id)||undefined,
+      index:kbEditing?kbEditing.index:undefined,
+      title:$('kbTitle').value,source,text,keywords:$('kbKeywords').value,
     })});
     toast(t('kb.saved'));
-    $('kbFormCard').hidden=true; kbEditing='';
+    $('kbFormCard').hidden=true; kbEditing=null;
     await loadKnowledge();
   }catch(e){ $('kbState').textContent=e.message; toast(t('kb.saveError')+': '+e.message,true); }
   finally{ btn.disabled=false; btn.textContent=old; }
 }
-async function deleteKnowledge(id){
-  if(!id||!confirm(t('kb.confirmDelete'))) return;
+async function deleteKnowledge(index){
+  if(index==null||!confirm(t('kb.confirmDelete'))) return;
   try{
-    await api('/api/knowledge/delete',{method:'POST',body:JSON.stringify({id})});
+    await api('/api/knowledge/delete',{method:'POST',body:JSON.stringify({index})});
     toast(t('kb.deleted'));
-    $('kbFormCard').hidden=true; kbEditing='';
+    $('kbFormCard').hidden=true; kbEditing=null;
     await loadKnowledge();
   }catch(e){ toast(t('kb.saveError')+': '+e.message,true); }
+}
+async function restoreKnowledge(){
+  if(!confirm(t('kb.restoreConfirm'))) return;
+  const btn=$('kbRestore'); btn.disabled=true; const old=btn.textContent; btn.textContent=t('kb.restoring');
+  try{
+    const r=await api('/api/knowledge/restore',{method:'POST',body:'{}'});
+    toast(t('kb.restored').replace('{n}', r.count||0));
+    $('kbFormCard').hidden=true; kbEditing=null;
+    await loadKnowledge();
+  }catch(e){ toast(t('kb.saveError')+': '+e.message,true); }
+  finally{ btn.disabled=false; btn.textContent=old; }
 }
 if($('kbRefresh')) $('kbRefresh').addEventListener('click',loadKnowledge);
 if($('kbNew')) $('kbNew').addEventListener('click',()=>openKnowledgeForm());
 if($('kbCancel')) $('kbCancel').addEventListener('click',()=>{ $('kbFormCard').hidden=true; });
 if($('kbSave')) $('kbSave').addEventListener('click',saveKnowledge);
-if($('kbDelete')) $('kbDelete').addEventListener('click',()=>deleteKnowledge(kbEditing));
+if($('kbRestore')) $('kbRestore').addEventListener('click',restoreKnowledge);
+if($('kbDelete')) $('kbDelete').addEventListener('click',()=>deleteKnowledge(kbEditing?kbEditing.index:null));
 if($('kbBody')) $('kbBody').addEventListener('click',(e)=>{
   const edit=e.target.closest('button[data-kb-edit]');
   const del=e.target.closest('button[data-kb-del]');
-  if(edit){ const row=(state.knowledge&&state.knowledge.entries||[]).find(x=>x.id===edit.dataset.kbEdit); openKnowledgeForm(row); }
-  if(del) deleteKnowledge(del.dataset.kbDel);
+  if(edit){ const row=((state.knowledge&&state.knowledge.raw)||[]).find(x=>String(x.index)===edit.dataset.kbEdit); openKnowledgeForm(row); }
+  if(del) deleteKnowledge(Number(del.dataset.kbDel));
 });
 if($('kbText')) $('kbText').addEventListener('keydown',(e)=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); saveKnowledge(); }
@@ -1566,6 +1608,10 @@ const I18N={
     'kb.required':'Fonte e testo sono obbligatori.','kb.saveError':'Salvataggio non riuscito',
     'kb.loadError':'Non riesco a leggere il listino',
     'kb.confirmDelete':'Cancellare questa voce? Il bot non la userà più.',
+    'kb.warn':'Da correggere','kb.ok':'Valida','kb.backup':'Backup','kb.backupHint':'Copia automatica prima di ogni salvataggio',
+    'kb.problems':'Problemi:','kb.fileError':'Il file ha un problema:',
+    'kb.restoreConfirm':'Ripristinare knowledge.json.bak? Le voci attuali verranno sostituite da quelle del backup.',
+    'kb.restoring':'Ripristino…','kb.restored':'Backup ripristinato: {n} voci.',
     'conv.title':'Conversazioni','conv.hint':'Transcript WhatsApp in sola lettura. I dati personali sono mascherati; puoi prendere il controllo di una conversazione e restituirla a Gina quando vuoi.',
     'conv.search':'Cerca nome, numero o messaggio…','conv.col.last':'Ultimo messaggio','conv.col.name':'Nome',
     'conv.searchHint':'Premi Invio per cercare anche dentro i messaggi e la memoria, non solo nella lista.',
@@ -1656,6 +1702,10 @@ const I18N={
     'kb.required':'Source and text are required.','kb.saveError':'Save failed',
     'kb.loadError':'I cannot read the knowledge file',
     'kb.confirmDelete':'Delete this entry? The bot will stop using it.',
+    'kb.warn':'Needs fixing','kb.ok':'Valid','kb.backup':'Backup','kb.backupHint':'Automatic copy before every save',
+    'kb.problems':'Problems:','kb.fileError':'The file has a problem:',
+    'kb.restoreConfirm':'Restore knowledge.json.bak? Current entries will be replaced by the backup ones.',
+    'kb.restoring':'Restoring…','kb.restored':'Backup restored: {n} entries.',
     'conv.title':'Conversations','conv.hint':'Read-only WhatsApp transcripts. Personal data is masked; you can take over a conversation and hand it back to Gina whenever you want.',
     'conv.search':'Search name, number or message…','conv.col.last':'Last message','conv.col.name':'Name',
     'conv.searchHint':'Press Enter to search inside messages and memory too, not only in the list.',
