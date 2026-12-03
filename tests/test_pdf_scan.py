@@ -213,6 +213,31 @@ class PdfScanTests(unittest.TestCase):
             os.environ.pop("GINA_ATTACHMENT_DIRS", None)
         self.assertIn("Preventivo sito web", verdict["text"])
 
+    def test_pypdf_7_is_the_supported_reader(self):
+        try:
+            import pypdf
+        except ImportError:
+            self.skipTest("pypdf non installato")
+        major = int(str(pypdf.__version__).split(".")[0])
+        self.assertGreaterEqual(major, 7, f"pypdf {pypdf.__version__} non è la versione dichiarata")
+
+    def test_metadata_alone_does_not_make_a_scan_clean(self):
+        # Una scansione ha quasi sempre un Producer nei metadati: se contasse
+        # come testo, il PDF risulterebbe "letto" senza che nessuno l'abbia
+        # aperto e l'OCR non verrebbe mai tentato.
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        writer.add_metadata({"/Producer": "Adobe Scan 24.1"})
+        path = self.dir / "scansione.pdf"
+        with open(path, "wb") as handle:
+            writer.write(handle)
+        data = pdf_scan.extract(path)
+        self.assertEqual(data["status"], pdf_scan.NO_TEXT, data)
+        self.assertIn("Adobe Scan", data["text"])
+        self.assertEqual(pdf_scan.scan(path)["status"], pdf_scan.NO_TEXT)
+
     def test_resolve_explains_every_refusal(self):
         for path, expected in (
             ("", "mancante"),

@@ -1451,6 +1451,7 @@ const I18N={
     'stats.conversations':'Conversazioni','stats.leads':'Lead','stats.quotes':'Preventivi emessi',
     'stats.approved':'Preventivi approvati','stats.conversion':'Conversione lead','stats.response':'Tempo medio di risposta',
     'stats.score':'Score medio lead','stats.value':'Valore approvato','stats.handoffs':'Handoff attivi','stats.suspicious':'Messaggi sospetti',
+    'stats.unanswered':'Richieste senza risposta',
     'usage.title':'Quote AI','usage.apply':'Applica modello consigliato',
     'usage.requests':'richieste','usage.latency':'latenza media','usage.none':'Nessun dato di utilizzo ancora.',
     'usage.model':'Modello consigliato','usage.alerts':'Avvisi',
@@ -1530,6 +1531,7 @@ const I18N={
     'stats.conversations':'Conversations','stats.leads':'Leads','stats.quotes':'Quotes issued',
     'stats.approved':'Approved quotes','stats.conversion':'Lead conversion','stats.response':'Average response time',
     'stats.score':'Average lead score','stats.value':'Approved value','stats.handoffs':'Active handoffs','stats.suspicious':'Suspicious messages',
+    'stats.unanswered':'Unanswered requests',
     'usage.title':'AI quotas','usage.apply':'Apply recommended model',
     'usage.requests':'requests','usage.latency':'average latency','usage.none':'No usage data yet.',
     'usage.model':'Recommended model','usage.alerts':'Alerts',
@@ -1781,6 +1783,7 @@ function renderStats(){
     ['stats.value','€ '+((Number(k.quotes_value_approved)||0).toFixed(2))],
     ['stats.handoffs',Number(k.handoffs_active)||0],
     ['stats.suspicious',Number(k.suspicious_messages)||0],
+    ['stats.unanswered',pct(k.leads_unanswered_rate)],
   ];
   const box=$('statsKpis');
   if(box) box.innerHTML=items.map(([key,value])=>`<div class="kpi"><small>${esc(t(key))}</small><strong>${esc(String(value))}</strong></div>`).join('');

@@ -420,11 +420,14 @@ def run_checks(
 
         transcribe = media.transcribe_engines()
         ocr = media.ocr_engines()
+        scans = media.pdf_ocr_engines()
         if transcribe and ocr:
-            checks.append(_check(
-                "media", "Vocali e immagini", "ok",
-                f"Trascrizione: {', '.join(transcribe)} · OCR: {', '.join(ocr)}",
-            ))
+            detail = f"Trascrizione: {', '.join(transcribe)} · OCR: {', '.join(ocr)}"
+            detail += (
+                f" · PDF scansionati: {', '.join(scans)}" if scans
+                else " · PDF scansionati: nessun motore (i PDF con solo immagini restano non letti)"
+            )
+            checks.append(_check("media", "Vocali e immagini", "ok", detail))
         else:
             missing = []
             if not transcribe:
@@ -439,6 +442,14 @@ def run_checks(
                 "Installa ffmpeg + whisper.cpp (GINA_WHISPER_BIN, GINA_WHISPER_MODEL) e "
                 "tesseract-ocr, oppure imposta GROQ_API_KEY e GEMINI_API_KEY "
                 "(piani gratuiti, senza carta di credito).",
+            ))
+        if not scans:
+            checks.append(_check(
+                "media-pdf", "PDF scansionati (foto di documenti)", "warn",
+                "Nessun OCR per i PDF senza testo: una scansione resta non letta "
+                "(nessuna invenzione).",
+                "sudo apt install poppler-utils tesseract-ocr tesseract-ocr-ita  "
+                "oppure imposta GEMINI_API_KEY (piano gratuito, senza carta).",
             ))
     except Exception as exc:
         checks.append(_check(
