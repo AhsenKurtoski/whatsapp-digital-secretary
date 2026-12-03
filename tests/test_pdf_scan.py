@@ -169,6 +169,28 @@ class PdfScanTests(unittest.TestCase):
         self.assertEqual(pdf_scan._annotation_text(object()), "")
 
 
+    def test_injection_hidden_in_an_annotation_is_blocked(self):
+        from pypdf import PdfWriter
+        from pypdf.annotations import FreeText
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=595, height=842)
+        writer.add_annotation(
+            page_number=0,
+            annotation=FreeText(
+                text=INJECTION,
+                rect=(50, 50, 300, 120),
+                font="Helvetica",
+                font_size="12pt",
+            ),
+        )
+        path = self.dir / "annotato.pdf"
+        with open(path, "wb") as handle:
+            writer.write(handle)
+        verdict = pdf_scan.scan(path)
+        self.assertTrue(verdict["blocked"], verdict)
+        self.assertEqual(verdict["status"], pdf_scan.BLOCKED)
+
     def test_encrypted_pdf_is_not_read(self):
         from pypdf import PdfWriter
 

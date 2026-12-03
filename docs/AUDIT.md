@@ -18,13 +18,13 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 | Prenotazioni avanzate | **Parziale** | `approval_store.validate_calendar`, `dashboard._execute_calendar`, `bridge_client.create_event` | Solo **creazione** con approvazione. Modifica e annullamento di un evento dalla dashboard non esistono |
 | Handoff intelligente | **Sì** | `memory.set_handoff`, `conversations.set_handoff`, pulsante **Prendi il controllo**, endpoint `POST /api/conversations/send` | La ripresa automatica del bot dopo chiusura non è configurabile |
 | Orari di lavoro | **Sì** | `live.closed_notice`/`is_closed`, campo `opening_hours` in config, `faq_answer` | Con orari strutturati configurati: risposta deterministica "siamo chiusi, riapriamo …" (con festivi via `closed_dates`) e FAQ orari che non dice "siamo aperti" a negozio chiuso. Senza config o con valori non validi la funzione si disattiva, non inventa |
-| Follow-up automatici | **Sì** | `reminders.py`, timer `openclaw-secretary-reminders`, `docs/ALWAYS_ON.md` | Richiede il timer installato (di default c'è) |
+| Follow-up automatici | **Sì** | `reminders.py`, timer `openclaw-secretary-reminders`, `stats.unanswered_leads`, `docs/ALWAYS_ON.md` | Promemoria anche per le richieste senza risposta dopo `reminder_lead_min_age_hours`; richiede il timer installato (di default c'è) |
 | Gestione operatori | **Sì** | `identity.py` ruoli `viewer`/`operator`/`admin`, 403 sulle sezioni admin, audit firmato | — |
 | Statistiche commerciali | **Sì** | `stats.py`: conversazioni, lead, preventivi emessi/approvati, `lead_conversion_rate`, valore approvato, handoff, `leads_unanswered`, `leads_unanswered_rate` | "Richiesta persa" è definita sui dati presenti: lead con numero che non ha mai ricevuto una risposta del bot e non è stato preso in mano da un operatore. Un lead senza numero non è attribuibile e resta fuori |
 | Multi-business | **No** | — | Una installazione = una attività: una sola config, una sola memoria. Servirebbe partizionare config, memoria e coda per `business_id` |
 | Notifiche avanzate | **Parziale** | `monitor.py` (urgenze/overdue), `digest.py`, `/api/alerts`, `/api/health/notify` | Classificazione "cliente importante" non configurabile; le urgenze sono euristiche |
-| Ricerca conversazioni | **Parziale** | `memory.search` (usata dal bot), lista conversazioni in dashboard | La dashboard non ha full-text per nome/numero/data/contenuto: solo filtro e lista |
-| Gestione allegati | **Parziale** | PDF in uscita (`quote_pdf`); in ingresso `pdf_scan.py` + OCR dei PDF scansionati in `media.process`; vocali e foto trascritti/letti ma non archiviati | Foto e audio non sono classificati né archiviati; nessun allegato viene conservato, solo letto per la risposta. L'OCR legge le prime tre pagine di una scansione |
+| Ricerca conversazioni | **Sì** | `memory.search`, endpoint `/api/search`, riquadro conversazioni (Invio) | Cerca in messaggi e fatti di tutte le memorie, con dati personali mascherati; la lista caricata resta filtrabile a parte |
+| Gestione allegati | **Parziale** | PDF in uscita (`quote_pdf`); in ingresso `pdf_scan.py` + OCR dei PDF scansionati in `media.process`; vocali e foto trascritti/letti ma non archiviati; `media.jsonl` registra solo metadati per le metriche | Foto e audio non sono classificati né archiviati; nessun allegato viene conservato, solo letto per la risposta. L'OCR legge le prime tre pagine di una scansione |
 
 ## 2. Sicurezza e privacy
 
@@ -69,7 +69,7 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 | Ingresso offline completo (vocale + scansione → modello) | **Sì** | `tests/test_ingress_offline.py`: file veri, motori simulati da processi, iniezione bloccata, nessun motore → non letto. Non sostituisce la prova dal telefono, ma si rompe in CI se il percorso cambia |
 | 50 messaggi in sequenza | **Parziale** | Test di coda e dedup esistono; manca la prova su gateway reale |
 | Riavvio improvviso | **Parziale** | `Restart=always`, stato su file/SQLite; nessun test di kill -9 durante una scrittura |
-| Backup e ripristino su altra macchina | **Parziale** | `backup.py create/verify/restore` testato in sandbox; manca la prova su host diverso |
+| Backup e ripristino su altra macchina | **Parziale** | `backup.py create/verify/restore`, `scripts/restore_drill.py` (verifica, ripristino, hash) | La prova su un host diverso resta manuale: il drill dimostra archivio e ripristino, non un'altra macchina |
 | Dashboard non raggiungibile pubblicamente | **Sì** | Bind su loopback per default, test `test_dashboard_url_is_loopback_only`; l'esposizione richiede `docs/REMOTE_ACCESS.md` e è opt-in |
 | E2E con account WhatsApp e Google dedicati | **Da provare** | `docs/E2E.md`; richiede telefoni e account reali |
 
@@ -98,13 +98,11 @@ KPI delle richieste senza risposta; test di ingresso offline in CI.
 1. **Test di prompt injection** con un corpus più largo (10–15 attacchi: base64, unicode,
    annotazioni PDF, istruzioni dentro un vocale trascritto): è l'unica difesa verificabile
    senza account.
-2. **Ricerca conversazioni in dashboard**: full-text su numero, nome, data e testo, con
-   endpoint già autorizzato; riusa `memory.search`.
-3. **Prenotazioni complete**: modifica e annullamento evento con la stessa coda di
+2. **Prenotazioni complete**: modifica e annullamento evento con la stessa coda di
    approvazione della creazione; oggi esiste solo la creazione.
-4. **Canale ufficiale WhatsApp Cloud API**: toglie il rischio di restrizione del numero
+3. **Canale ufficiale WhatsApp Cloud API**: toglie il rischio di restrizione del numero
    (vedi `docs/WHATSAPP_BAN.md`); è un cambio di architettura, non una configurazione.
-5. **Multi-business**: il cambio più grande; richiede `business_id` in config, memoria,
+4. **Multi-business**: il cambio più grande; richiede `business_id` in config, memoria,
    audit e dashboard. Da pianificare, non improvvisare.
 
 Da provare su hardware e account reali, non da implementare: installazione pulita Linux e

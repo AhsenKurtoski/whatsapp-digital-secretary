@@ -44,6 +44,7 @@ REQUIRED_FILES = [
     "dashboard.html",
     "quote_pdf.py",
     "contacts.py",
+    "knowledge.py",
     "reminders.py",
     "gateway_policy.py",
     "approval_store.py",

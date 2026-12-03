@@ -72,6 +72,8 @@ jobs:
           python pdf_scan.py --self-test
           python upgrade.py --self-test
           python media.py --self-test
+          python knowledge.py --self-test
+          python scripts/restore_drill.py --self-test
           python channels.py --self-test
           python fallback.py --self-test
           python browser.py --self-test

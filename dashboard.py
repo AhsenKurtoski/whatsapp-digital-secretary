@@ -2027,6 +2027,23 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json({"ok": True, "data": data})
             return
+        if path == "/api/search":
+            if not self._require():
+                return
+            q = parse_qs(urlparse(self.path).query)
+            term = (q.get("q") or [""])[0].strip()
+            if len(term) < 2:
+                self._json({"ok": False, "error": "serve almeno 2 caratteri"}, 400)
+                return
+            try:
+                import memory as memory_view
+
+                rows = memory_view.search(term[:100], limit=30)
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 400)
+                return
+            self._json({"ok": True, "data": rows})
+            return
         if path == "/api/usage":
             if not self._require():
                 return

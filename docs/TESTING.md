@@ -77,6 +77,18 @@ scansionato (immagine dentro PDF) venga letto: senza poppler-utils + tesseract, 
 una chiave Gemini, lo stato resta `no_text` — dichiarato, mai inventato.
 Queste prove si fanno sul host del titolare con un file vero.
 
+## Prova di ripristino (ripetibile)
+
+```bash
+python3 scripts/restore_drill.py            # ultimo backup in ~/.openclaw/secretary/backups
+python3 scripts/restore_drill.py --json
+python3 scripts/restore_drill.py --self-test
+```
+
+Verifica l'archivio, lo estrae in una cartella temporanea e confronta ogni file col
+manifest; la cartella sparisce alla fine. Resta da fare a mano la prova su **un'altra
+macchina** (altra home), che questo script non può dimostrare.
+
 ## Prova reale dal telefono: vocale, foto, PDF
 
 Questa è la prova che nessun test automatico sostituisce: un file vero, che
@@ -151,6 +163,20 @@ Fotografa un foglio scritto a mano o stampato con nome, numero e una richiesta
 Cosa deve succedere: la risposta riporta almeno nome e richiesta. Se la foto è
 mossa o il testo è troppo piccolo, lo stato può essere `no_text`: in quel caso
 deve chiedere di riscriverlo, non indovinare.
+
+### 2b. Base di conoscenza (listino, FAQ)
+
+Copia `knowledge.example.json` in `~/.openclaw/secretary/knowledge.json` e sostituisci i
+testi con i tuoi (le fonti sono obbligatorie per la citazione). Poi:
+
+```bash
+python3 knowledge.py "quanto costa un sito" --json   # deve citare la fonte
+python3 knowledge.py "domanda senza voce"            # esce 1, nessuna invenzione
+python3 knowledge.py --self-test
+```
+
+Cosa deve succedere dal telefono: una domanda coperta dal file riceve la risposta con
+`Fonte: …`; una domanda non coperta non inventa e resta al bot normale.
 
 ### 3. PDF
 

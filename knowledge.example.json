@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "listino-siti",
+      "title": "Listino siti web",
+      "keywords": ["sito", "sito web", "prezzo", "costo", "vetrina", "e-commerce"],
+      "text": "Sito vetrina: da 600 euro. E-commerce: da 1.200 euro. I prezzi sono IVA esclusa e vengono confermati nel preventivo.",
+      "source": "listino 2026"
+    },
+    {
+      "id": "tempi-consegna",
+      "title": "Tempi di consegna",
+      "keywords": ["tempi", "consegna", "quando", "pronto"],
+      "text": "Un sito vetrina richiede 3-4 settimane dalla conferma dei contenuti.",
+      "source": "listino 2026"
+    }
+  ]
+}

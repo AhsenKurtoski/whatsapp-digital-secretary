@@ -108,6 +108,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", default="")
     ap.add_argument("--leads", default=os.path.join(BASE, "leads.jsonl"))
+    ap.add_argument("--media", default=os.path.join(BASE, "media.jsonl"))
     ap.add_argument("--alerts", default=os.path.join(BASE, "alerts.jsonl"))
     ap.add_argument("--state", default=os.path.join(BASE, "digest_state.json"))
     ap.add_argument("--health", default=os.path.join(BASE, "health_state.json"))
@@ -152,6 +153,14 @@ def main():
             lines.append(f"• {item.get('sender', 'sconosciuto')}: \"{snippet}\"")
     else:
         lines.append("Nessun nuovo contatto oggi.")
+    # Allegati: solo conteggi, nessun contenuto. Un numero alto di "non letti"
+    # dice che manca un motore OCR o che le foto arrivano illeggibili.
+    attachments = [x for x in read_jsonl(args.media) if day_of(x) == target]
+    if attachments:
+        read = sum(1 for x in attachments if str(x.get("status")) == "clean")
+        blocked = sum(1 for x in attachments if x.get("blocked") or str(x.get("status")) == "blocked")
+        unread = len(attachments) - read - blocked
+        lines.append(f"Allegati: {read} letti · {unread} non letti · {blocked} bloccati")
     lines += health_lines
     text = "\n".join(lines)[:1800]
 
