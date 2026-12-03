@@ -245,6 +245,38 @@ def _robots(base_url: str) -> str:
     )
 
 
+def _llms(base_url: str, site_name: str, description: str, owner_name: str,
+          owner_url: str) -> str:
+    """llms.txt: cosa è il progetto e dove trovare le pagine, per i motori AI.
+
+    Non contiene numeri né promesse: solo i dati scritti in config.
+    """
+    lines = [
+        f"# {site_name}",
+        "",
+        f"> {description}",
+        "",
+        "## Pagine",
+        "",
+        f"- [Home]({base_url}/): presentazione e funzioni principali",
+        f"- [Privacy]({base_url}/privacy.html): dati trattati e diritti",
+        f"- [Termini]({base_url}/termini.html): condizioni d'uso",
+        f"- [Autore]({base_url}/autore.html): chi mantiene il progetto",
+        "",
+        "## Contatti",
+        "",
+        f"- Autore: {owner_name} ({owner_url})",
+        f"- Sito: {base_url}/",
+        "",
+        "## Note",
+        "",
+        "- I contenuti sono in italiano; le pagine non espongono dati di clienti.",
+        "- Prezzi e funzioni sono descritti solo dove il progetto li offre davvero.",
+        "",
+    ]
+    return "\n".join(lines)
+
+
 def _security_txt(base_url: str, contact: str, today: datetime, repo_url: str) -> str:
     expires = today.replace(year=today.year + 1).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     return (
@@ -291,6 +323,16 @@ def build(config_path: Path, out_dir: Path, templates: Path | None = None,
     today = datetime.now(UTC)
     (out_dir / "sitemap.xml").write_text(_sitemap(base_url, today.date().isoformat()), encoding="utf-8")
     (out_dir / "robots.txt").write_text(_robots(base_url), encoding="utf-8")
+    (out_dir / "llms.txt").write_text(
+        _llms(
+            base_url,
+            html.unescape(values["{{SITE_NAME}}"]),
+            html.unescape(values["{{DESCRIPTION}}"]),
+            html.unescape(values["{{OWNER_NAME}}"]),
+            html.unescape(values["{{OWNER_URL}}"]),
+        ),
+        encoding="utf-8",
+    )
     (out_dir / "_headers").write_text(_headers_file(), encoding="utf-8")
     (out_dir / "vercel.json").write_text(_vercel_config(), encoding="utf-8")
     security = _security_txt(
@@ -343,6 +385,8 @@ def self_test() -> int:
         assert "{{" not in index
         assert (root / "dist" / "sitemap.xml").is_file()
         assert "Sitemap: https://example.com/sitemap.xml" in (root / "dist" / "robots.txt").read_text(encoding="utf-8")
+        llms = (root / "dist" / "llms.txt").read_text(encoding="utf-8")
+        assert "# Gina Test" in llms and "https://example.com/privacy.html" in llms
         assert "Content-Security-Policy" in (root / "dist" / "_headers").read_text(encoding="utf-8")
         assert (root / "dist" / "termini.html").is_file()
         assert (root / "dist" / "autore.html").is_file()
