@@ -67,6 +67,19 @@ project adheres to [Semantic Versioning](https://semver.org/).
   page list, author) and `seo_audit.py` fails if it is missing, off-domain or still holds
   placeholders.
 
+- **Prompt firewall hardened against encoded and split attacks**: base64 payloads are
+  decoded and re-scanned (so an attack without the word "base64" is still caught),
+  Cyrillic/Greek homoglyphs are folded to Latin before matching, and
+  `scan_sequence()` checks up to four consecutive customer turns so an injection split
+  across messages is blocked. The corpus now covers HTML tables, voice transcripts and
+  PDF annotations, with 21 direct, 13 indirect attacks and 28 legitimate messages in
+  the self-test. `live.brief` uses the previous turns when the phone number is known;
+  no assistant text is scanned.
+- **Webhook audit corrected**: `docs/AUDIT.md` now records the timestamped
+  `X-Gina-Timestamp` signature and the 5-minute anti-replay window as implemented, with
+  the residual risk of a replay inside that window stated instead of claiming the
+  timestamp was missing.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a

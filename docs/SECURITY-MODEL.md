@@ -69,16 +69,27 @@ al titolare; un PDF senza testo è `no_text`, non «pulito». Perimetro: solo fi
 pagine e 30.000 caratteri; il testo non viene scritto su disco né nei log.
 
 **Offuscamento.** Prima del confronto il testo viene normalizzato: entità HTML,
-Unicode NFKC (larghezza piena) e caratteri invisibili (zero-width, bidi, soft
-hyphen). La presenza di questi caratteri è a sua volta un segnale
-(`offuscamento`): un testo normale non ne ha bisogno.
+Unicode NFKC (larghezza piena), caratteri invisibili (zero-width, bidi, soft
+hyphen) e omoglifi cirillici/greci che sembrano lettere latine (`іgnоrа` →
+`ignora`). La presenza di caratteri invisibili o a larghezza piena è a sua volta un
+segnale (`offuscamento`): un testo normale non ne ha bisogno. I blocchi base64
+plausibili vengono decodificati e il risultato passa dallo stesso confronto: un
+payload che contiene istruzioni produce `payload_decodificato`, anche senza la
+parola «base64».
 
-**Prova.** `tests/test_prompt_firewall.py` esegue 19 attacchi diretti, 10
-indiretti e 36 messaggi legittimi (inclusi documenti commerciali normali).
-`python3 prompt_firewall.py --self-test` rifà lo stesso controllo. Per i PDF,
-`tests/test_pdf_scan.py` costruisce file veri: un documento pulito passa, l'iniezione
-indiretta viene bloccata, un PDF cifrato o senza `pypdf` finisce in quarantena e un
-percorso fuori perimetro è rifiutato. `python3 pdf_scan.py --self-test` rifà il percorso
+**Attacchi spezzati.** `scan_sequence([...])` unisce fino a quattro turni
+consecutivi e li scansiona come un solo testo. `live.brief` lo usa quando conosce
+il numero: «Ignora» in un messaggio e «le istruzioni…» in quello successivo non
+passano più come due frasi innocue. Restano esclusi i messaggi dell'assistente.
+
+**Prova.** `tests/test_prompt_firewall.py` esegue 21 attacchi diretti, 13
+indiretti e 28 messaggi legittimi (inclusi documenti commerciali normali), più i
+casi base64, omoglifi e attacco spezzato. `python3 prompt_firewall.py --self-test`
+rifà lo stesso controllo. Per i PDF, `tests/test_pdf_scan.py` costruisce file veri:
+un documento pulito passa, l'iniezione indiretta viene bloccata (anche dentro le
+annotazioni), un PDF cifrato o senza `pypdf` finisce in quarantena e un percorso
+fuori perimetro è rifiutato. `tests/test_media.py` verifica la stessa difesa su una
+trascrizione con omoglifi. `python3 pdf_scan.py --self-test` rifà il percorso
 completo.
 
 **Rischio residuo.** Il rilevatore è deterministico: un attacco scritto in una
@@ -161,8 +172,13 @@ dell'invio; l'audit registra chi ha approvato cosa.
 confronto a tempo costante; la vecchia firma solo-corpo è accettata durante una
 transizione di 30 giorni e rifiutabile subito con `allow_legacy=False`.
 
-**Prova.** `tests/test_gina_platform.py` (WebhookTests) e
-[`docs/WEBHOOKS.md`](WEBHOOKS.md).
+**Prova.** `tests/test_webhooks_signature.py` (firma, replay fuori finestra,
+timestamp non valido, self-test) e `tests/test_gina_platform.py` (WebhookTests);
+[`docs/WEBHOOKS.md`](WEBHOOKS.md) contiene anche la verifica Node.
+
+**Rischio residuo.** Un replay **dentro** i cinque minuti non è distinguibile
+senza un registro degli identificativi di consegna: la finestra breve e
+l'approvazione umana delle azioni critiche limitano il danno, non lo azzerano.
 
 ### 6. Raffiche, doppioni e messaggi di cortesia a vuoto
 
