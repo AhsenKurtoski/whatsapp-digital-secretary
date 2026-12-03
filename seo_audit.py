@@ -221,6 +221,18 @@ def audit(directory: Path) -> dict:
     elif "Sitemap:" not in robots.read_text(encoding="utf-8"):
         report.error("robots.txt senza direttiva Sitemap")
 
+    llms = directory / "llms.txt"
+    if not llms.is_file():
+        report.error("llms.txt mancante (contesto per i motori AI)")
+    else:
+        llms_text = llms.read_text(encoding="utf-8")
+        if not llms_text.startswith("# "):
+            report.error("llms.txt senza titolo")
+        if base_url and base_url not in llms_text:
+            report.error("llms.txt non contiene il dominio del canonical")
+        if "{{" in llms_text:
+            report.error("llms.txt con placeholder non risolto")
+
     headers = directory / "_headers"
     if not headers.is_file():
         report.error("_headers mancante (security headers per Cloudflare Pages/Netlify)")

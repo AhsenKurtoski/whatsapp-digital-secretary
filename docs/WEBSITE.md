@@ -19,6 +19,7 @@ site/dist/
 ├── termini.html            # termini d'uso: licenza, garanzie, marchi, foro
 ├── 404.html                # pagina noindex
 ├── robots.txt              # Allow + Sitemap
+├── llms.txt                # sintesi per i motori AI (pagine, autore)
 ├── sitemap.xml             # home + privacy, lastmod reale
 ├── _headers                # security headers per Cloudflare Pages / Netlify
 ├── vercel.json             # gli stessi header per Vercel
@@ -147,7 +148,7 @@ SEO AUDIT OK
 
 L'audit controlla title, description, canonical, un solo `h1`, `lang`, viewport,
 Open Graph, Twitter Card, JSON-LD obbligatorio, `alt` delle immagini, sitemap,
-robots, `security.txt`, `_headers`, `vercel.json` e formato dell'ID GA4. Senza GA4
+robots, `llms.txt`, `security.txt`, `_headers`, `vercel.json` e formato dell'ID GA4. Senza GA4
 produce un avviso esplicito, non un errore.
 
 Per provare in locale senza dominio reale:

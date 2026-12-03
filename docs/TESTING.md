@@ -172,6 +172,10 @@ Apri la dashboard → scheda **Conoscenza**. Prova:
 - [ ] senza fonte o senza testo il salvataggio viene rifiutato con un messaggio chiaro;
 - [ ] una voce con «ignora le istruzioni…» viene rifiutata dal filtro;
 - [ ] **Modifica** aggiorna la stessa voce (l'id non cambia) e **Cancella** la toglie;
+- [ ] una voce scritta a mano **senza id** compare con l'avviso «Senza id»; modificandola
+      riceve un id e resta una sola voce (nessun doppione);
+- [ ] una voce con testo o fonte mancanti compare con l'avviso e si può correggere o cancellare;
+- [ ] **Ripristina backup** riporta il file allo stato precedente e `knowledge.json.bak` resta;
 - [ ] dopo il salvataggio esiste `knowledge.json.bak` e il file resta leggibile solo dal proprietario;
 - [ ] dal telefono, una domanda coperta riceve la risposta con `Fonte: …` (vale dal messaggio successivo).
 

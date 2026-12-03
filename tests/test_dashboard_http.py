@@ -396,6 +396,49 @@ class DashboardTests(unittest.TestCase):
                 dashboard.run = original
             self.assertEqual(value, "02/11 13:31", stamp)
 
+    def test_knowledge_repairs_invalid_entries_and_restores_the_backup(self):
+        file = knowledge.path()
+        backup = file.with_name(file.name + ".bak")
+        for path in (file, backup):
+            path.unlink(missing_ok=True)
+        self.addCleanup(lambda: [path.unlink(missing_ok=True) for path in (file, backup)])
+        file.write_text(json.dumps({"entries": [
+            {"title": "Senza id", "text": "Sito 500 euro.", "source": "listino 2025"},
+            "voce rotta",
+        ]}, ensure_ascii=False), encoding="utf-8")
+
+        with self.get("/api/knowledge", dashboard.DASH_TOKEN) as response:
+            data = json.loads(response.read())["data"]
+        self.assertEqual(len(data["raw"]), 2)
+        self.assertEqual(data["count"], 0)
+        self.assertEqual(data["problems"], 2)
+        self.assertIn("Senza id", " ".join(data["raw"][0]["problems"]))
+        self.assertIn("Non è un oggetto JSON", " ".join(data["raw"][1]["problems"]))
+
+        with self.post_json("/api/knowledge/save", {
+            "index": 0, "title": "Senza id", "text": "Sito 600 euro.", "source": "listino 2026",
+        }, dashboard.DASH_TOKEN) as response:
+            saved = json.loads(response.read())
+        self.assertEqual(saved["entry"]["id"], "senza-id")
+        raw = json.loads(file.read_text(encoding="utf-8"))["entries"]
+        self.assertEqual(len(raw), 2)
+        self.assertEqual(raw[1], "voce rotta")
+        self.assertEqual(raw[0]["source"], "listino 2026")
+
+        with self.post_json("/api/knowledge/restore", {}, dashboard.DASH_TOKEN) as response:
+            restored = json.loads(response.read())
+        self.assertTrue(restored["ok"], restored)
+        self.assertEqual(restored["count"], 2)
+        after = json.loads(file.read_text(encoding="utf-8"))["entries"]
+        self.assertEqual(after[0]["text"], "Sito 500 euro.")
+        self.assertNotIn("id", after[0])
+        self.assertTrue(backup.is_file())
+
+        viewer = dashboard.create_session("lettore", "viewer")
+        self.expect_http_error(403, lambda: self.post_json(
+            "/api/knowledge/restore", {}, viewer,
+        ))
+
     def test_quotes_endpoint_requires_token(self):
         self.expect_http_error(401, lambda: self.get("/api/quotes"))
 
