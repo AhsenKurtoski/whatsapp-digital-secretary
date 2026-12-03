@@ -88,16 +88,23 @@ def fixes(report: dict) -> list[str]:
         if engines["transcribe"]["groq"] != OK:
             steps.append(f"oppure aggiungi  GROQ_API_KEY=...  in {secrets}")
         if engines["transcribe"]["gemini"] != OK:
-            steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali e foto)")
+            steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali, foto e PDF scansionati)")
     if report["ready"]["image"] != OK:
         if engines["ocr"]["tesseract"] != OK:
             steps.append(
-                "OCR locale (gratis):  sudo apt install tesseract-ocr tesseract-ocr-ita"
+                "OCR locale (gratis):  sudo apt install tesseract-ocr tesseract-ocr-ita "
+                "poppler-utils"
             )
         if engines["ocr"]["gemini"] != OK:
-            steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali e foto)")
+            steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali, foto e PDF scansionati)")
     if report["ready"]["pdf"] != OK:
         steps.append("PDF:  python3 -m pip install -r requirements.txt   (serve pypdf)")
+    if report["ready"]["pdf_scan"] != OK:
+        if engines["pdf_ocr"]["local"] != OK and engines["ocr"]["tesseract"] == OK:
+            # tesseract c'è già: manca solo chi trasforma le pagine in immagini.
+            steps.append("PDF scansionati:  sudo apt install poppler-utils")
+        if engines["pdf_ocr"]["gemini"] != OK:
+            steps.append(f"oppure aggiungi  GEMINI_API_KEY=...  in {secrets}  (vale per vocali, foto e PDF scansionati)")
     if report["channel"]["configured"] != OK:
         steps.append(
             "canale WhatsApp:  bash scripts/install.sh   e poi riavvia il gateway "
@@ -126,6 +133,11 @@ def collect(providers: dict | None = None, channel: dict | None = None) -> dict:
             name: _label(providers["transcribe"][name]) for name in ("local", "groq", "gemini")
         },
         "ocr": {name: _label(providers["ocr"][name]) for name in ("tesseract", "gemini")},
+        # Assente nei dizionari vecchi (test, chiamate esterne): non si inventa.
+        "pdf_ocr": {
+            name: _label(bool((providers.get("pdf_ocr") or {}).get(name)))
+            for name in ("local", "gemini")
+        },
         "ffmpeg": _label(providers["ffmpeg"]),
         "whisper_bin": _label(providers["whisper_bin"]),
         "whisper_model": _label(providers["whisper_model"]),
@@ -150,6 +162,9 @@ def collect(providers: dict | None = None, channel: dict | None = None) -> dict:
         "audio": _label(bool(anysound)),
         "image": _label(bool(anyocr)),
         "pdf": _label(pdf_reader_ready()),
+        "pdf_scan": _label(
+            engines["pdf_ocr"]["local"] == OK or engines["pdf_ocr"]["gemini"] == OK
+        ),
     }
     report["fixes"] = fixes(report)
     return report
@@ -182,9 +197,14 @@ def render(report: dict) -> str:
         "",
         "PDF: " + ("PRONTO (pypdf installato)" if report["ready"]["pdf"] == OK
                    else "NON PRONTO (manca pypdf)"),
+        "PDF scansionati (solo immagine): "
+        + ("PRONTO" if report["ready"]["pdf_scan"] == OK else "NON PRONTO"),
+        f"  {_mark(engines['pdf_ocr']['local'])} poppler-utils + tesseract locale",
+        f"  {_mark(engines['pdf_ocr']['gemini'])} Google (GEMINI_API_KEY)",
         "",
     ]
-    missing = [label for key, label in (("audio", "vocali"), ("image", "immagini"), ("pdf", "PDF"))
+    missing = [label for key, label in (("audio", "vocali"), ("image", "immagini"),
+                                        ("pdf", "PDF"), ("pdf_scan", "PDF scansionati"))
                if report["ready"][key] != OK]
     if missing:
         lines.append("Esito: non ancora pronto - manca: " + ", ".join(missing) + ".")
@@ -261,6 +281,7 @@ def self_test() -> int:
     empty = {
         "transcribe": {"local": False, "groq": False, "gemini": False},
         "ocr": {"tesseract": False, "gemini": False},
+        "pdf_ocr": {"local": False, "gemini": False},
         "ffmpeg": False,
         "whisper_bin": False,
         "whisper_model": False,
@@ -271,6 +292,7 @@ def self_test() -> int:
     checks = [
         ("sezione vocali", "Vocali (trascrizione): NON PRONTO" in text),
         ("sezione foto", "Foto (OCR): NON PRONTO" in text),
+        ("sezione PDF scansionati", "PDF scansionati (solo immagine): NON PRONTO" in text),
         ("esito negativo", "non ancora pronto" in text),
         ("passi presenti", "Cosa fare adesso" in text),
         ("chiavi suggerite", "GROQ_API_KEY" in text and "GEMINI_API_KEY" in text),
@@ -278,6 +300,7 @@ def self_test() -> int:
     full = {
         "transcribe": {"local": True, "groq": False, "gemini": False},
         "ocr": {"tesseract": True, "gemini": False},
+        "pdf_ocr": {"local": True, "gemini": False},
         "ffmpeg": True,
         "whisper_bin": True,
         "whisper_model": True,

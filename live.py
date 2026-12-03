@@ -22,6 +22,7 @@ import os
 import re
 import secrets
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import cache as reply_cache
@@ -82,13 +83,173 @@ def _cfg_text(key: str) -> str:
     return str(config.get(key, "") or "").strip()
 
 
+DAY_NAMES_IT = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
+DAY_NAMES_EN = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+_CLOSED_IT = "Adesso siamo chiusi. {orari}Riapriamo {quando}. {invito}"
+_CLOSED_EN = (
+    "We are closed right now. {orari}We reopen {quando}. "
+    "{invito}"
+)
+_INVITE_IT = "Se vuoi, scrivi qui il messaggio: lo leggiamo appena apriamo."
+_INVITE_EN = "Leave your message here and we will read it as soon as we open."
+
+
+def opening_hours() -> dict:
+    """Orari strutturati per la risposta fuori orario, se configurati bene.
+
+    Forma accettata (tutti i campi tranne `open` e `close` sono opzionali):
+    `{"days": [1, 2, 3, 4, 5], "open": "09:00", "close": "18:00",
+    "closed_dates": ["2026-12-25"], "message": "..."}` con i giorni in ISO
+    (1 = lunedì, 7 = domenica). Se i dati non sono validi la funzione ritorna
+    `{}`: senza orari certi non si manda nessun messaggio, invece di inventare.
+    """
+    raw = config.get("opening_hours") or {}
+    if not isinstance(raw, dict):
+        return {}
+    opens = _minutes(raw.get("open"))
+    closes = _minutes(raw.get("close"))
+    if opens is None or closes is None or closes == opens:
+        return {}
+    days = raw.get("days")
+    if not isinstance(days, list) or not days:
+        days = [1, 2, 3, 4, 5, 6, 7]
+    valid_days = []
+    for value in days:
+        try:
+            number = int(value)
+        except (TypeError, ValueError):
+            continue
+        if 1 <= number <= 7:
+            valid_days.append(number)
+    if not valid_days:
+        return {}
+    closed_dates = raw.get("closed_dates") or []
+    if not isinstance(closed_dates, list):
+        closed_dates = []
+    return {
+        "days": sorted(set(valid_days)),
+        "open": opens,
+        "close": closes,
+        "closed_dates": {str(item)[:10] for item in closed_dates if str(item).strip()},
+        "message": str(raw.get("message") or "").strip()[:400],
+    }
+
+
+def _minutes(value) -> int | None:
+    """`"9:00"` → 540. Accetta anche `"09:00"`; qualunque altra cosa è None."""
+    match = re.fullmatch(r"\s*(\d{1,2})[:.](\d{2})\s*", str(value or ""))
+    if not match:
+        return None
+    hours, minutes = int(match.group(1)), int(match.group(2))
+    if 0 <= hours <= 23 and 0 <= minutes <= 59:
+        return hours * 60 + minutes
+    return None
+
+
+def _now(value: datetime | None = None) -> datetime:
+    if value is None:
+        return datetime.now(config.resolve_timezone())
+    if value.tzinfo is None:
+        return value.replace(tzinfo=config.resolve_timezone())
+    return value
+
+
+def is_closed(now: datetime | None = None) -> bool:
+    """True solo con orari configurati e validi: senza config non si inventa."""
+    hours = opening_hours()
+    if not hours:
+        return False
+    moment = _now(now)
+    if moment.date().isoformat() in hours["closed_dates"]:
+        return True
+    if moment.isoweekday() not in hours["days"]:
+        return True
+    current = moment.hour * 60 + moment.minute
+    return not (hours["open"] <= current < hours["close"])
+
+
+def next_opening(now: datetime | None = None) -> datetime | None:
+    """Primo istante di apertura nei prossimi 14 giorni, o None."""
+    hours = opening_hours()
+    if not hours:
+        return None
+    moment = _now(now)
+    for offset in range(0, 15):
+        day = (moment + timedelta(days=offset)).date()
+        if day.isoformat() in hours["closed_dates"]:
+            continue
+        if day.isoweekday() not in hours["days"]:
+            continue
+        opening = datetime(
+            day.year, day.month, day.day,
+            hours["open"] // 60, hours["open"] % 60, tzinfo=moment.tzinfo,
+        )
+        if opening > moment:
+            return opening
+    return None
+
+
+def _when(value: datetime, language: str, now: datetime | None = None) -> str:
+    """"oggi alle 09:00" / "domani alle 09:00" / "lunedì alle 09:00"."""
+    moment = _now(now)
+    days = (value.date() - moment.date()).days
+    names = DAY_NAMES_EN if language == "en" else DAY_NAMES_IT
+    stamp = value.strftime("%H:%M")
+    if language == "en":
+        if days == 0:
+            return f"today at {stamp}"
+        if days == 1:
+            return f"tomorrow at {stamp}"
+        return f"{names[value.weekday()]} at {stamp}"
+    if days == 0:
+        return f"oggi alle {stamp}"
+    if days == 1:
+        return f"domani alle {stamp}"
+    return f"{names[value.weekday()]} alle {stamp}"
+
+
+def closed_notice(language: str = "it", now: datetime | None = None,
+                  invite: bool = True) -> tuple[str, str]:
+    """Messaggio di chiusura con l'orario vero, oppure vuoto se non serve.
+
+    Usa solo dati configurati: gli orari in chiaro, il prossimo momento di
+    apertura calcolato e un invito a lasciare il messaggio. Non promette
+    "risponderemo subito" né inventa festivi.
+    """
+    hours = opening_hours()
+    if not hours or not is_closed(now):
+        return "", ""
+    moment = _now(now)
+    lang = "en" if str(language).lower().startswith("en") else "it"
+    custom = str(hours.get("message") or "").strip()
+    if custom:
+        return custom, "hours:closed"
+    human = _cfg_text("hours")
+    opening = next_opening(moment)
+    when = _when(opening, lang, moment) if opening else ""
+    if lang == "en":
+        text = _CLOSED_EN.format(
+            orari=f"({human}) " if human else "",
+            quando=when or "at the next opening time",
+            invito=_INVITE_EN if invite else "",
+        )
+    else:
+        text = _CLOSED_IT.format(
+            orari=f"Orari: {human}. " if human else "",
+            quando=when or "alla prossima apertura",
+            invito=_INVITE_IT if invite else "",
+        )
+    return " ".join(text.split()), "hours:closed"
+
+
 def _services(language: str) -> str:
     raw = config.get("services") or []
     items = [str(item).strip() for item in raw if str(item).strip()] if isinstance(raw, list) else []
     return ", ".join(items[:4])
 
 
-def faq_answer(question: str, language: str = "it") -> tuple[str, str]:
+def faq_answer(question: str, language: str = "it",
+               now: datetime | None = None) -> tuple[str, str]:
     """Risposta deterministica per domande fattuali, senza inventare nulla."""
     text = str(question or "")[:MAX_QUESTION].lower()
     if not text.strip():
@@ -102,6 +263,11 @@ def faq_answer(question: str, language: str = "it") -> tuple[str, str]:
         hours = _cfg_text("hours")
         if not hours:
             return "", ""
+        notice, source = closed_notice(lang, now, invite=False)
+        if notice:
+            # "Siamo aperti …" alle 22:00 sarebbe vero ma fuorviante: se gli
+            # orari strutturati dicono che è chiuso, la risposta lo dice.
+            return notice, source
         return (f"Our opening hours are {hours}." if lang == "en" else f"Siamo aperti {hours}."), "faq:hours"
     if matched == "location":
         city = _cfg_text("city")
@@ -250,6 +416,12 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
     if not answer and is_generic("x", question) and str(result.get("intent")) not in PERSONAL_INTENTS:
         answer = _cache().get(question) or ""
         source = "cache" if answer else ""
+    if not answer:
+        # Fuori orario nemmeno la cache basta: una risposta pronta sbagliata sul
+        # "quando" è peggio di un messaggio onesto. Solo con orari configurati.
+        notice, source = closed_notice(language)
+        if notice:
+            answer = notice
     context = ""
     known_name = name
     if phone:

@@ -176,22 +176,28 @@ def extract(path, max_pages: int = MAX_PAGES, max_chars: int = MAX_CHARS) -> dic
             return result
         pages = list(reader.pages)
         result["pages"] = len(pages)
-        chunks: list[str] = []
+        body_chunks: list[str] = []
         for page in pages[: max(1, int(max_pages))]:
-            chunks.append(_page_text(page))
-            chunks.append(_annotation_text(page))
+            body_chunks.append(_page_text(page))
+            body_chunks.append(_annotation_text(page))
+        # Il contenuto è quello delle pagine. I metadati restano nel testo da
+        # scansionare (sono un altro posto dove nascondere istruzioni), ma non
+        # contano come "documento letto": quasi ogni scansione ha un Producer,
+        # e senza questa distinzione una foto di una fattura risultava pulita
+        # con dentro solo il nome del programma che l'ha salvata.
+        body = "\n".join(chunk for chunk in body_chunks if chunk)
         meta = getattr(reader, "metadata", None) or {}
         try:
-            chunks.append("\n".join(str(value) for value in dict(meta).values() if value))
+            meta_text = "\n".join(str(value) for value in dict(meta).values() if value)
         except Exception:
-            pass
-        text = "\n".join(chunk for chunk in chunks if chunk)
+            meta_text = ""
+        text = "\n".join(part for part in (body, meta_text) if part)
         if len(text) > max_chars:
             text = text[:max_chars]
             result["truncated"] = True
         result["text"] = text
         result["chars"] = len(text)
-        result["status"] = CLEAN if text.strip() else NO_TEXT
+        result["status"] = CLEAN if body.strip() else NO_TEXT
     except Exception as exc:  # file corrotto, stream non supportato, …
         result["status"] = ERROR
         result["error"] = f"PDF non leggibile: {str(exc)[:200]}"
