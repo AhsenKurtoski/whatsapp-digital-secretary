@@ -233,6 +233,14 @@ da un fornitore esterno se non c'è un motore locale. Controlli:
 - **Nessuna conservazione**: audio, immagini e trascrizioni non vengono scritti su disco né
   nei log. Il testo vive nella risposta e, se il cliente lo conferma, solo i fatti scelti
   finiscono in memoria (`remember_fact`).
+- **PDF scansionati**: quando il PDF non ha livello di testo, le prime tre pagine vengono
+  renderizzate (`pdftoppm`, in una cartella temporanea cancellata subito) e passate a
+  tesseract; in alternativa Google AI Studio legge il PDF. Il testo OCR passa dallo stesso
+  firewall con `source="document"`, quindi un'istruzione nascosta in una scansione blocca
+  il documento esattamente come in un PDF testuale. Renderer e OCR sono parser locali di un
+  file non fidato: numero di pagine, tempo e dimensione sono limitati, e un guasto produce
+  `no_text`, non un contenuto inventato. I metadati del PDF vengono scansionati ma non
+  contano come contenuto letto.
 - **Fornitori**: Groq o Google AI Studio ricevono il file solo per la richiesta. Le chiavi
   stanno in `secrets.env` o nell'ambiente e non vengono mai stampate (`config.secret`).
 - **Lettura web** (`browser.py`): allowlist `browser_domains` (vuota = nessun dominio),

@@ -4,6 +4,38 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
 project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **OCR for scanned PDFs** (`media.process`, `ocr_pdf`): a PDF with no text layer
+  (a photo or a scan) is rendered and read instead of staying `no_text`. The chain is
+  free-first: `pdftoppm` + `tesseract` locally, then Google AI Studio reading the PDF
+  directly (free tier, no card). The OCR text still goes through `prompt_firewall` with
+  `source="document"`: a scan that contains instructions is blocked like any other PDF.
+  Only the first three pages are read and the verdict says the document was read in
+  part. Encrypted, corrupted and blocked PDFs are never sent to OCR: they stay in
+  quarantine.
+- **Out-of-hours reply** (`live.py`): with the new optional `opening_hours` config
+  (`days`, `open`, `close`, `closed_dates`, `message`) a message outside business hours
+  gets a deterministic "we are closed, we reopen …" answer computed from those hours,
+  and the opening-hours FAQ stops claiming "we are open" at 22:00. Invalid or missing
+  hours disable the feature instead of inventing a schedule.
+- **Unanswered-request KPI** (`stats.py`, dashboard): `leads_unanswered` and
+  `leads_unanswered_rate` count leads whose number never received a bot reply and was
+  never taken over by an operator. A lead without a number is not attributed to anyone.
+
+### Fixed
+
+- **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a
+  `Producer` entry (almost every scanner writes one) was reported as `clean` without
+  anybody reading it, and OCR was never attempted. Metadata is still scanned for
+  injected instructions, but only page text and annotations make a document "read".
+- **Encrypted PDFs are quarantined by `media.py` too**: the verdict used to say neither
+  `blocked` nor `unread`, so the agent could believe it had read an encrypted document.
+- **pypdf 7** (`requirements.txt`): the reader is now `pypdf>=7.2.0,<8`; extraction,
+  annotations, encrypted files and the fail-closed path are covered by the suite.
+
 ## [1.5.0] - 2026-12-01
 
 ### Added
