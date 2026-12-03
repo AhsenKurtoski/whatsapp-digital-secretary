@@ -164,6 +164,24 @@ Cosa deve succedere: la risposta riporta almeno nome e richiesta. Se la foto è
 mossa o il testo è troppo piccolo, lo stato può essere `no_text`: in quel caso
 deve chiedere di riscriverlo, non indovinare.
 
+### 2a. Modifica dalla dashboard (senza JSON a mano)
+
+Apri la dashboard → scheda **Conoscenza**. Prova:
+
+- [ ] **Nuova voce** con titolo, parole chiave, testo e **fonte**: salva e compare in tabella.
+- [ ] senza fonte o senza testo il salvataggio viene rifiutato con un messaggio chiaro;
+- [ ] una voce con «ignora le istruzioni…» viene rifiutata dal filtro;
+- [ ] **Modifica** aggiorna la stessa voce (l'id non cambia) e **Cancella** la toglie;
+- [ ] dopo il salvataggio esiste `knowledge.json.bak` e il file resta leggibile solo dal proprietario;
+- [ ] dal telefono, una domanda coperta riceve la risposta con `Fonte: …` (vale dal messaggio successivo).
+
+I test automatici coprono gli stessi casi:
+
+```bash
+python3 -m unittest discover -s tests -p 'test_knowledge.py'
+python3 -m unittest discover -s tests -p 'test_dashboard_http.py'
+```
+
 ### 2b. Base di conoscenza (listino, FAQ)
 
 Copia `knowledge.example.json` in `~/.openclaw/secretary/knowledge.json` e sostituisci i

@@ -273,6 +273,7 @@ select option{background:#081420}
     <button class="tab" data-tab="alerts" role="tab" aria-selected="false" aria-controls="tab-alerts"><span data-i18n="nav.alerts">Alert</span></button>
     <button class="tab" data-tab="approvals" role="tab" aria-selected="false" aria-controls="tab-approvals"><span data-i18n="nav.approvals">Approvazioni</span> <span id="approvalBadge" class="chip gold" style="padding:2px 6px;margin-left:4px">0</span></button>
     <button class="tab" data-tab="quotes" role="tab" aria-selected="false" aria-controls="tab-quotes"><span data-i18n="nav.quotes">Preventivi</span></button>
+    <button class="tab" data-tab="knowledge" role="tab" aria-selected="false" aria-controls="tab-knowledge"><span data-i18n="nav.knowledge">Conoscenza</span></button>
     <button class="tab" data-tab="conversations" role="tab" aria-selected="false" aria-controls="tab-conversations"><span data-i18n="nav.conversations">Conversazioni</span></button>
     <button class="tab" data-tab="stats" role="tab" aria-selected="false" aria-controls="tab-stats"><span data-i18n="nav.stats">Statistiche</span></button>
     <button class="tab" data-tab="contacts" role="tab" aria-selected="false" aria-controls="tab-contacts"><span data-i18n="nav.contacts">Contatti</span></button>
@@ -640,6 +641,46 @@ select option{background:#081420}
           </div>
           <div class="divider"></div>
           <div class="sub">Senza email del cliente il preventivo non può essere inviato: la richiesta resta in attesa e puoi scaricare il PDF e inoltrarlo tu.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-knowledge" class="section">
+      <div class="grid">
+        <div class="card span12">
+          <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+            <div>
+              <h2 style="margin:0 0 4px">Listino e FAQ</h2>
+              <div class="sub">Le risposte del bot vengono da qui. Ogni voce deve avere una fonte: senza fonte non si salva. Niente modifiche a mano al JSON.</div>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap">
+              <span class="chip mono" id="kbPath">knowledge.json</span>
+              <button class="btn" id="kbRefresh" type="button">↻ Aggiorna</button>
+              <button class="btn primary" id="kbNew" type="button">＋ Nuova voce</button>
+            </div>
+          </div>
+          <div class="table-wrap"><table><thead><tr><th>Voce</th><th>Parole chiave</th><th>Testo</th><th>Fonte</th><th>Azioni</th></tr></thead><tbody id="kbBody"></tbody></table></div>
+        </div>
+        <div class="card span12" id="kbFormCard" hidden>
+          <div class="row" style="justify-content:space-between;align-items:flex-start;margin-bottom:10px">
+            <div>
+              <h2 style="margin:0 0 4px" id="kbFormTitle">Nuova voce</h2>
+              <div class="sub">La fonte è obbligatoria: listino, documento o data. Il bot la cita nella risposta, così il cliente sa da dove viene il dato.</div>
+            </div>
+            <button class="btn ghost" id="kbCancel" type="button">Chiudi</button>
+          </div>
+          <div class="grid">
+            <div class="field span6"><label class="label" for="kbTitle">Titolo</label><input class="input" id="kbTitle" maxlength="120" autocomplete="off"></div>
+            <div class="field span6"><label class="label" for="kbSource">Fonte *</label><input class="input" id="kbSource" maxlength="160" autocomplete="off" placeholder="es. listino 2026, pagina servizi"></div>
+            <div class="field span12"><label class="label" for="kbKeywords">Parole chiave (separate da virgola)</label><input class="input" id="kbKeywords" maxlength="400" autocomplete="off" placeholder="sito, prezzo, costo"></div>
+            <div class="field span12"><label class="label" for="kbText">Testo della risposta *</label><textarea id="kbText" rows="4" maxlength="2000" placeholder="Sito vetrina: da 600 euro IVA esclusa."></textarea></div>
+          </div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary" id="kbSave" type="button">Salva voce</button>
+            <button class="btn ghost" id="kbDelete" type="button" hidden>Cancella</button>
+            <span class="sub" id="kbState"></span>
+          </div>
+          <p class="hint">Il testo passa dal filtro anti-istruzioni: se contiene ordini per l'assistente viene rifiutato. La modifica vale dal messaggio successivo.</p>
         </div>
       </div>
     </section>
@@ -1248,6 +1289,83 @@ function renderQuotes(d){
     return `<tr><td class="muted">${fmtDate(x.created_at)}</td><td class="mono">${esc(x.number||'—')}</td><td>${esc(x.client||'—')}<div class="muted" style="font-size:11px">${esc(x.email||'')}</div></td><td>${esc(moneyText(x.total,x.currency))}</td><td>${quoteExpiry(x)}</td><td>${quoteStatusChip(x)}</td><td><div class="row" style="gap:6px;flex-wrap:wrap">${pdf}${email}${dup}</div></td></tr>`;
   }).join('') : `<tr><td colspan="7" class="empty">${q?'Nessun preventivo corrisponde alla ricerca.':'Nessun preventivo. Creane uno demo per vedere il layout.'}</td></tr>`;
 }
+let kbEditing='';
+async function loadKnowledge(){
+  try{
+    const r=await api('/api/knowledge');
+    renderKnowledge(r.data||{});
+  }catch(e){
+    if(e.message==='auth') return;
+    $('kbBody').innerHTML=`<tr><td colspan="5" class="empty">${esc(t('kb.loadError'))}: ${esc(e.message)}</td></tr>`;
+  }
+}
+function renderKnowledge(d){
+  state.knowledge=d||{};
+  const file=$('kbPath'); if(file) file.textContent=(d&&d.path)?String(d.path).split(/[\\/]/).pop():'knowledge.json';
+  const canWrite=!!(state.me&&state.me.can_write);
+  if($('kbNew')) $('kbNew').hidden=!canWrite;
+  const rows=(d&&d.entries)||[];
+  const body=$('kbBody'); if(!body) return;
+  body.innerHTML=rows.length?rows.map(row=>{
+    const source=row.source?esc(row.source):`<span class="chip">${esc(t('kb.noSource'))}</span>`;
+    const actions=canWrite?`<button class="btn ghost" data-kb-edit="${esc(row.id)}" type="button">${esc(t('kb.edit'))}</button>
+      <button class="btn ghost" data-kb-del="${esc(row.id)}" type="button">${esc(t('kb.delete'))}</button>`:'—';
+    return `<tr><td><b>${esc(row.title||row.id)}</b></td>
+      <td class="muted">${esc((row.keywords||[]).join(', ')||'—')}</td>
+      <td>${esc(row.text||'')}</td><td>${source}</td><td>${actions}</td></tr>`;
+  }).join(''):`<tr><td colspan="5" class="empty">${esc(t('kb.empty'))}</td></tr>`;
+}
+function openKnowledgeForm(row){
+  if(!(state.me&&state.me.can_write)) return;
+  kbEditing=(row&&row.id)||'';
+  $('kbFormCard').hidden=false;
+  $('kbFormTitle').textContent=kbEditing?t('kb.editTitle'):t('kb.new');
+  $('kbTitle').value=(row&&row.title)||'';
+  $('kbSource').value=(row&&row.source)||'';
+  $('kbKeywords').value=((row&&row.keywords)||[]).join(', ');
+  $('kbText').value=(row&&row.text)||'';
+  $('kbDelete').hidden=!kbEditing;
+  $('kbState').textContent='';
+  $('kbSource').focus();
+}
+async function saveKnowledge(){
+  const source=$('kbSource').value.trim(), text=$('kbText').value.trim();
+  if(!source||!text){ $('kbState').textContent=t('kb.required'); toast(t('kb.required'),true); return; }
+  const btn=$('kbSave'); btn.disabled=true; const old=btn.textContent; btn.textContent='…';
+  try{
+    await api('/api/knowledge/save',{method:'POST',body:JSON.stringify({
+      id:kbEditing||undefined,title:$('kbTitle').value,source,text,
+      keywords:$('kbKeywords').value,
+    })});
+    toast(t('kb.saved'));
+    $('kbFormCard').hidden=true; kbEditing='';
+    await loadKnowledge();
+  }catch(e){ $('kbState').textContent=e.message; toast(t('kb.saveError')+': '+e.message,true); }
+  finally{ btn.disabled=false; btn.textContent=old; }
+}
+async function deleteKnowledge(id){
+  if(!id||!confirm(t('kb.confirmDelete'))) return;
+  try{
+    await api('/api/knowledge/delete',{method:'POST',body:JSON.stringify({id})});
+    toast(t('kb.deleted'));
+    $('kbFormCard').hidden=true; kbEditing='';
+    await loadKnowledge();
+  }catch(e){ toast(t('kb.saveError')+': '+e.message,true); }
+}
+if($('kbRefresh')) $('kbRefresh').addEventListener('click',loadKnowledge);
+if($('kbNew')) $('kbNew').addEventListener('click',()=>openKnowledgeForm());
+if($('kbCancel')) $('kbCancel').addEventListener('click',()=>{ $('kbFormCard').hidden=true; });
+if($('kbSave')) $('kbSave').addEventListener('click',saveKnowledge);
+if($('kbDelete')) $('kbDelete').addEventListener('click',()=>deleteKnowledge(kbEditing));
+if($('kbBody')) $('kbBody').addEventListener('click',(e)=>{
+  const edit=e.target.closest('button[data-kb-edit]');
+  const del=e.target.closest('button[data-kb-del]');
+  if(edit){ const row=(state.knowledge&&state.knowledge.entries||[]).find(x=>x.id===edit.dataset.kbEdit); openKnowledgeForm(row); }
+  if(del) deleteKnowledge(del.dataset.kbDel);
+});
+if($('kbText')) $('kbText').addEventListener('keydown',(e)=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){ e.preventDefault(); saveKnowledge(); }
+});
 async function loadQuotes(){
   try{ const r=await api('/api/quotes'); renderQuotes(r.data||{}); }
   catch(e){ if(e.message!=='auth') toast(t('quotes.error').replace('{error}', e.message),true); }
@@ -1441,6 +1559,13 @@ const I18N={
     'nav.approvals':'Approvazioni','nav.quotes':'Preventivi','nav.conversations':'Conversazioni',
     'nav.stats':'Statistiche','nav.contacts':'Contatti','nav.keys':'Chiavi','nav.connectors':'Connettori',
     'nav.security':'Sicurezza','nav.system':'Sistema',
+    'nav.knowledge':'Conoscenza',
+    'kb.edit':'Modifica','kb.delete':'Cancella','kb.new':'Nuova voce','kb.editTitle':'Modifica voce',
+    'kb.empty':'Nessuna voce: aggiungi la prima.','kb.noSource':'senza fonte',
+    'kb.saved':'Voce salvata. Il bot la userà dal prossimo messaggio.','kb.deleted':'Voce cancellata.',
+    'kb.required':'Fonte e testo sono obbligatori.','kb.saveError':'Salvataggio non riuscito',
+    'kb.loadError':'Non riesco a leggere il listino',
+    'kb.confirmDelete':'Cancellare questa voce? Il bot non la userà più.',
     'conv.title':'Conversazioni','conv.hint':'Transcript WhatsApp in sola lettura. I dati personali sono mascherati; puoi prendere il controllo di una conversazione e restituirla a Gina quando vuoi.',
     'conv.search':'Cerca nome, numero o messaggio…','conv.col.last':'Ultimo messaggio','conv.col.name':'Nome',
     'conv.searchHint':'Premi Invio per cercare anche dentro i messaggi e la memoria, non solo nella lista.',
@@ -1524,6 +1649,13 @@ const I18N={
     'nav.approvals':'Approvals','nav.quotes':'Quotes','nav.conversations':'Conversations',
     'nav.stats':'Analytics','nav.contacts':'Contacts','nav.keys':'Keys','nav.connectors':'Connectors',
     'nav.security':'Security','nav.system':'System',
+    'nav.knowledge':'Knowledge',
+    'kb.edit':'Edit','kb.delete':'Delete','kb.new':'New entry','kb.editTitle':'Edit entry',
+    'kb.empty':'No entries yet: add the first one.','kb.noSource':'no source',
+    'kb.saved':'Entry saved. The bot will use it from the next message.','kb.deleted':'Entry deleted.',
+    'kb.required':'Source and text are required.','kb.saveError':'Save failed',
+    'kb.loadError':'I cannot read the knowledge file',
+    'kb.confirmDelete':'Delete this entry? The bot will stop using it.',
     'conv.title':'Conversations','conv.hint':'Read-only WhatsApp transcripts. Personal data is masked; you can take over a conversation and hand it back to Gina whenever you want.',
     'conv.search':'Search name, number or message…','conv.col.last':'Last message','conv.col.name':'Name',
     'conv.searchHint':'Press Enter to search inside messages and memory too, not only in the list.',
@@ -1909,6 +2041,7 @@ function switchTab(name){
   if(name==='connectors') loadConnectors();
   if(name==='approvals') loadApprovals();
   if(name==='quotes') loadQuotes();
+  if(name==='knowledge') loadKnowledge();
   if(name==='contacts') loadContacts();
   if(name==='health') loadHealth();
   if(name==='conversations') loadConversations();

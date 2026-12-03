@@ -30,22 +30,40 @@ if [ "${1:-}" = "--check-compat" ]; then
   exec "$PYTHON" "$HERE/scripts/openclaw_compat.py" --install-plan
 fi
 
-# Dipendenza runtime: senza cryptography la memoria clienti e i backup cifrati
+# Dipendenze runtime: senza cryptography la memoria clienti e i backup cifrati
 # (AES-256-GCM) falliscono con ModuleNotFoundError. requirements.txt è la fonte
 # unica di verità; l'interprete controllato è lo stesso usato dai servizi.
+# Se mancano, l'installer prova da solo (pip utente o venv); se il sistema lo
+# vieta (PEP 668) stampa i due comandi esatti invece di fallire in silenzio.
+install_requirements() {
+  if "$PYTHON" -c 'import sys; raise SystemExit(0 if sys.prefix != sys.base_prefix else 1)' >/dev/null 2>&1; then
+    "$PYTHON" -m pip install -q -r "$HERE/requirements.txt"
+  else
+    "$PYTHON" -m pip install -q --user -r "$HERE/requirements.txt"
+  fi
+}
 if ! "$PYTHON" -c 'import cryptography' >/dev/null 2>&1; then
-  echo "Dipendenze Python mancanti: cryptography (memoria clienti e backup cifrati AES-256-GCM)." >&2
-  echo "Installa con: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
-  echo "Debian/Ubuntu: Python è externally managed (PEP 668), vedi la nota venv nel README." >&2
-  exit 1
+  echo "Dipendenze Python mancanti: cryptography (memoria clienti e backup cifrati AES-256-GCM)."
+  echo "Provo a installarle con $PYTHON …"
+  if ! install_requirements || ! "$PYTHON" -c 'import cryptography' >/dev/null 2>&1; then
+    echo "errore: installazione automatica non riuscita." >&2
+    echo "Rimedio: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
+    echo "Debian/Ubuntu (PEP 668): sudo apt install python3-cryptography python3-pypdf" >&2
+    echo "oppure crea un venv: python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt" >&2
+    exit 1
+  fi
 fi
 
 # pypdf non blocca l'avvio: senza di esso pdf_scan.py mette in quarantena ogni
 # PDF (fail-closed). Ma un'installazione che rifiuta tutti gli allegati non è
 # "aggiornata", quindi va detto subito, non scoperto dal primo cliente.
 if ! "$PYTHON" -c 'import pypdf' >/dev/null 2>&1; then
-  echo "warning: pypdf assente: i PDF in ingresso finiranno in quarantena (nessuna esecuzione, nessun crash)." >&2
-  echo "warning: installa con: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
+  echo "pypdf assente: provo a installarlo (serve a leggere i PDF in ingresso) …"
+  install_requirements >/dev/null 2>&1 || true
+  if ! "$PYTHON" -c 'import pypdf' >/dev/null 2>&1; then
+    echo "warning: pypdf assente: i PDF in ingresso finiranno in quarantena (nessuna esecuzione, nessun crash)." >&2
+    echo "warning: installa con: $PYTHON -m pip install -r \"$HERE/requirements.txt\"" >&2
+  fi
 fi
 
 # Vocali e immagini: senza un motore restano non letti (fail-closed, nessuna
@@ -67,8 +85,16 @@ if ! command -v systemctl >/dev/null 2>&1; then
   exit 1
 fi
 if [ ! -f "$CONFIG" ]; then
-  echo "Configurazione assente. Esegui prima: python3 setup.py" >&2
-  exit 1
+  # Un comando solo: se c'è un terminale, parte la procedura guidata; senza
+  # terminale (CI, script) non si blocca in attesa di input.
+  if [ -t 0 ]; then
+    echo "Configurazione assente: avvio la procedura guidata (una volta sola) …"
+    "$PYTHON" "$HERE/setup.py" --wizard || true
+  fi
+  if [ ! -f "$CONFIG" ]; then
+    echo "Configurazione assente. Esegui prima: python3 setup.py" >&2
+    exit 1
+  fi
 fi
 if [ ! -f "$OPENCLAW_CONFIG" ]; then
   echo "OpenClaw non configurato: esegui prima 'openclaw onboard'." >&2
