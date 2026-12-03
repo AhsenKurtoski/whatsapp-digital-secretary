@@ -252,8 +252,10 @@ provenance: a hostile page is not delivered to the model.
 ### Knowledge base, search and recovery (unreleased)
 
 - **Knowledge base with sources** (`knowledge.py`): answers come from
-  `~/.openclaw/secretary/knowledge.json`, written by the owner, each entry with a
-  `source`. The reply carries `Fonte: …`; when no entry matches, nothing is answered and
+  `~/.openclaw/secretary/knowledge.json`. You edit it in the dashboard under
+  **Conoscenza**: source is mandatory, validation runs on the server (an entry with
+  instructions is refused), a `.bak` copy is kept and you never touch the JSON by hand.
+  Every entry has a `source`. The reply carries `Fonte: …`; when no entry matches, nothing is answered and
   the normal pipeline continues. Entries are scanned by the firewall, so a text that
   contains instructions is never delivered. Start from
   [`knowledge.example.json`](knowledge.example.json).
@@ -352,17 +354,15 @@ your real installation is not touched.
 git clone https://github.com/AhsenKurtoski/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 
-# 0. Runtime dependency (client memory and backups, AES-256-GCM)
-#    Debian/Ubuntu and WSL2 mark the system Python as externally managed
-#    (PEP 668), so pip cannot install into it: pick one of these two lines.
-#      sudo apt install python3-cryptography        # /usr/bin/python3 of the systemd units
-#      python3 -m venv .venv && . .venv/bin/activate && python3 -m pip install -r requirements.txt
-#    With your own Python (pyenv, macOS) plain pip works: python3 -m pip install -r requirements.txt
-#    `pypdf` is needed too (incoming PDFs): check with `python3 -c "import pypdf"`.
-#    Without it, PDFs go to quarantine (fail-closed) and doctor.py reports it.
+# 0. Nothing to install by hand: `install.sh` checks cryptography and pypdf and
+#    installs them (user pip, or the active venv). If the system Python is
+#    externally managed (PEP 668), it prints the two exact commands instead.
+#    On Debian/Ubuntu the quickest fix is:
+#      sudo apt install python3-cryptography python3-pypdf
+#    or create a venv and activate it before running the installer.
 
-# 1. Create the business configuration and the persona
-python3 setup.py
+# 1. Create the business configuration and the persona (guided wizard)
+python3 setup.py --wizard
 
 # 2. Put your AI keys in the private environment file
 install -m 600 secrets.env.example ~/.openclaw/secretary/secrets.env
@@ -375,6 +375,11 @@ bash scripts/install.sh
 #    http://127.0.0.1:8787
 #    token: ~/.openclaw/secretary/dashboard_token
 ```
+
+At this point **one command is enough**: `bash scripts/install.sh`. If the business
+configuration is missing it starts the guided wizard (only in an interactive
+terminal), and if cryptography/pypdf are missing it tries to install them before
+continuing.
 
 The installer runs `sync_fallbacks.py`, which selects Gemini as the main model when
 a Gemini key exists and keeps Groq as fallback. It restarts the gateway; WhatsApp may

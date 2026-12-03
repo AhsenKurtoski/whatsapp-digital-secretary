@@ -101,6 +101,10 @@ try:
 except Exception:
     live_view = None
 try:
+    import knowledge as knowledge_view
+except Exception:
+    knowledge_view = None
+try:
     import router as router_view
 except Exception:
     router_view = None
@@ -2044,6 +2048,23 @@ class Handler(BaseHTTPRequestHandler):
                 return
             self._json({"ok": True, "data": rows})
             return
+        if path == "/api/knowledge":
+            if not self._require():
+                return
+            if knowledge_view is None:
+                self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
+                return
+            try:
+                rows = knowledge_view.load()
+                file_path = str(knowledge_view.path())
+            except Exception as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 500)
+                return
+            self._json({"ok": True, "data": {
+                "entries": rows, "count": len(rows),
+                "path": file_path, "exists": os.path.isfile(file_path),
+            }})
+            return
         if path == "/api/usage":
             if not self._require():
                 return
@@ -2198,6 +2219,7 @@ class Handler(BaseHTTPRequestHandler):
         admin_only = {
             "/api/users", "/api/users/revoke", "/api/webhooks", "/api/webhooks/remove",
             "/api/webhooks/test", "/api/gdpr/delete", "/api/gdpr/export", "/api/model/apply",
+            "/api/knowledge/save", "/api/knowledge/delete",
         }
         if path in admin_only and identity_store is not None and not identity_store.role_allows(
             getattr(self, "role", "viewer"), "admin"
@@ -2209,6 +2231,41 @@ class Handler(BaseHTTPRequestHandler):
             if _throttled(f"{self.client_address[0]}:{path}", ACTION_SECONDS):
                 self._json({"ok": False, "error": "Attendi qualche secondo prima di ripetere."}, 429)
                 return
+        if path == "/api/knowledge/save":
+            if knowledge_view is None:
+                self._discard_body()
+                self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
+                return
+            data = self._json_body()
+            try:
+                result = knowledge_view.upsert(data)
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 400)
+                return
+            except Exception as exc:
+                self._json({"ok": False, "error": "salvataggio non riuscito: " + str(exc)[:160]}, 500)
+                return
+            entry = result.get("entry") or {}
+            self._audit("knowledge.save", str(entry.get("id") or "")[:80], True)
+            self._json(result)
+            return
+        if path == "/api/knowledge/delete":
+            if knowledge_view is None:
+                self._discard_body()
+                self._json({"ok": False, "error": "modulo conoscenza non disponibile"}, 503)
+                return
+            data = self._json_body()
+            try:
+                result = knowledge_view.remove(str(data.get("id") or ""))
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 400)
+                return
+            except Exception as exc:
+                self._json({"ok": False, "error": "cancellazione non riuscita: " + str(exc)[:160]}, 500)
+                return
+            self._audit("knowledge.delete", str(result.get("removed") or "")[:80], True)
+            self._json(result)
+            return
         if path == "/api/restart":
             subprocess.Popen(["systemctl", "--user", "restart", "openclaw-gateway"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
             log("restart requested")

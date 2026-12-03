@@ -278,8 +278,10 @@ con provenienza `web`: una pagina che contiene istruzioni non viene consegnata a
 ### Base di conoscenza, ricerca e recupero (non ancora rilasciato)
 
 - **Base di conoscenza con fonti** (`knowledge.py`): le risposte vengono da
-  `~/.openclaw/secretary/knowledge.json`, scritto dal titolare, ogni voce con la sua
-  `source`. La risposta porta `Fonte: …`; se nessuna voce è pertinente non si risponde e
+  `~/.openclaw/secretary/knowledge.json`. Si modifica dalla dashboard, scheda
+  **Conoscenza**: la fonte è obbligatoria, la validazione gira sul server (una voce con
+  istruzioni viene rifiutata), resta una copia `.bak` e non serve toccare il JSON a mano.
+  Ogni voce ha la sua `source`. La risposta porta `Fonte: …`; se nessuna voce è pertinente non si risponde e
   la pipeline continua come prima. Le voci passano dal firewall: un testo con istruzioni
   non arriva mai al modello. Esempio in
   [`knowledge.example.json`](knowledge.example.json).
@@ -370,17 +372,15 @@ inviato nulla e la tua installazione reale non viene toccata.
 git clone https://github.com/AhsenKurtoski/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 
-# 0. Dipendenza runtime (memoria clienti e backup cifrati AES-256-GCM)
-#    Debian/Ubuntu e WSL2 marcano il Python di sistema come externally managed
-#    (PEP 668), quindi pip non può installarci: scegli una delle due righe.
-#      sudo apt install python3-cryptography        # /usr/bin/python3 delle unità systemd
-#      python3 -m venv .venv && . .venv/bin/activate && python3 -m pip install -r requirements.txt
-#    Con un Python tuo (pyenv, macOS) basta: python3 -m pip install -r requirements.txt
-#    Serve anche pypdf (PDF in ingresso): verifica con `python3 -c "import pypdf"`.
-#    Senza, i PDF vanno in quarantena (fail-closed) e doctor.py lo segnala.
+# 0. Niente da installare a mano: `install.sh` controlla cryptography e pypdf e
+#    li installa (pip utente o venv attivo). Se il Python di sistema è
+#    externally managed (PEP 668) stampa i due comandi esatti.
+#    Su Debian/Ubuntu la via più rapida è:
+#      sudo apt install python3-cryptography python3-pypdf
+#    oppure crea un venv e attivalo prima di lanciare l'installer.
 
-# 1. Crea la configurazione dell'attività e la persona del bot
-python3 setup.py
+# 1. Crea la configurazione dell'attività e la persona del bot (procedura guidata)
+python3 setup.py --wizard
 
 # 2. Inserisci le chiavi AI nel file privato
 install -m 600 secrets.env.example ~/.openclaw/secretary/secrets.env
@@ -393,6 +393,11 @@ bash scripts/install.sh
 #    http://127.0.0.1:8787
 #    token: ~/.openclaw/secretary/dashboard_token
 ```
+
+A questo punto basta **un comando**: `bash scripts/install.sh`. Se manca la
+configurazione dell'attività avvia la procedura guidata (solo in un terminale
+interattivo); se mancano cryptography/pypdf prova a installarli prima di
+proseguire.
 
 L'installer esegue `sync_fallbacks.py`, che sceglie Gemini come modello principale se
 esiste una chiave Gemini e mantiene Groq come fallback. Riavvia il gateway; WhatsApp può
