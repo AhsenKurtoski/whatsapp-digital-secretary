@@ -249,6 +249,26 @@ The `secretary__read_web_page` tool reads page text (no JavaScript) only for dom
 link-local ranges are refused, redirects included. Text is scanned with a `web`
 provenance: a hostile page is not delivered to the model.
 
+### Knowledge base, search and recovery (unreleased)
+
+- **Knowledge base with sources** (`knowledge.py`): answers come from
+  `~/.openclaw/secretary/knowledge.json`, written by the owner, each entry with a
+  `source`. The reply carries `Fonte: …`; when no entry matches, nothing is answered and
+  the normal pipeline continues. Entries are scanned by the firewall, so a text that
+  contains instructions is never delivered. Start from
+  [`knowledge.example.json`](knowledge.example.json).
+- **Full-text search**: press Enter in the dashboard search box to look inside messages
+  and remembered facts (redacted), not only in the loaded conversation list.
+- **Unanswered-request reminders**: a lead with a number that never got a reply and was
+  never taken over is sent to the owner after `reminder_lead_min_age_hours`, once per
+  cooldown window.
+- **Attachment metrics**: `media.jsonl` stores only metadata (kind, status, engine,
+  pages, characters — never the text or the file name); the dashboard shows read /
+  unread / blocked attachments for the last 7 days and the evening digest reports them.
+- **Restore drill** (`scripts/restore_drill.py`): verifies the latest encrypted backup,
+  restores it into a temporary folder and compares every restored file with the
+  manifest. It does not touch the live installation.
+
 ### Declared limits
 
 - A scanned PDF (an image with no text layer) is read by OCR only on the first three
@@ -465,6 +485,7 @@ All business data lives in `~/.config/digital-secretary/config.json`. Start from
 | `payment_terms` | Payment terms printed on every quote |
 | `reminder_min_age_minutes` | How long an approval may wait before a reminder |
 | `reminder_cooldown_hours` | Minimum gap between two reminders for the same item |
+| `reminder_lead_min_age_hours` | How long an unanswered request waits before the owner gets a reminder (default `4`) |
 
 Environment variables such as `BUSINESS_NAME`, `OWNER_NUMBER` and
 `DASHBOARD_PORT` override the JSON file.

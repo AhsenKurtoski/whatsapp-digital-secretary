@@ -542,3 +542,40 @@ class MediaTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaLogTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="media-log-"))
+        self.saved_base = config.BASE
+        config.BASE = self.tmp
+
+    def tearDown(self):
+        config.BASE = self.saved_base
+
+    def test_log_keeps_metadata_and_no_content(self):
+        row = media.record_verdict({
+            "kind": "pdf", "status": "clean", "engine": "tesseract",
+            "pages": 2, "chars": 120, "blocked": False, "truncated": False,
+            "name": "fattura-mario-rossi.pdf", "text": "Totale 199 euro",
+            "error": "/home/mario/segreto",
+        })
+        self.assertNotIn("text", row)
+        self.assertNotIn("name", row)
+        self.assertNotIn("error", row)
+        log = self.tmp / "media.jsonl"
+        raw = log.read_text(encoding="utf-8")
+        self.assertIn('"engine": "tesseract"', raw)
+        self.assertNotIn("mario", raw)
+        self.assertNotIn("199", raw)
+
+    def test_process_writes_one_line_per_verdict(self):
+        path = self.tmp / "preventivo.pdf"
+        path.write_bytes(pdf_scan.build_text_pdf("Preventivo 120 euro"))
+        media.process(path)
+        lines = (self.tmp / "media.jsonl").read_text(encoding="utf-8").strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        row = json.loads(lines[0])
+        self.assertEqual(row["kind"], "pdf")
+        self.assertEqual(row["status"], "clean")
+        self.assertGreater(row["chars"], 10)

@@ -720,3 +720,34 @@ class ConversationsTests(TempBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MediaStatsTests(TempBase):
+    def test_media_counts_only_metadata_for_the_last_days(self):
+        from datetime import datetime
+
+        now = datetime.now(config.resolve_timezone())
+        rows = [
+            {"ts": now.isoformat(timespec="seconds"), "kind": "pdf", "status": "clean", "blocked": False},
+            {"ts": now.isoformat(timespec="seconds"), "kind": "image", "status": "no_text", "blocked": False},
+            {"ts": now.isoformat(timespec="seconds"), "kind": "pdf", "status": "blocked", "blocked": True},
+            {"ts": "2020-01-01T10:00:00+00:00", "kind": "pdf", "status": "clean", "blocked": False},
+        ]
+        (self.base / "media.jsonl").write_text(
+            "\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8"
+        )
+        counts = stats.media_counts(self.base)
+        self.assertEqual(counts, {"read": 1, "unread": 1, "blocked": 1, "total": 3})
+        data = stats.compute(self.base)
+        self.assertEqual(data["kpis"]["media_read"], 1)
+        self.assertEqual(data["kpis"]["media_unread"], 1)
+        self.assertEqual(data["kpis"]["media_blocked"], 1)
+
+    def test_a_broken_line_does_not_break_the_counts(self):
+        from datetime import datetime
+        now = datetime.now(config.resolve_timezone()).isoformat(timespec="seconds")
+        (self.base / "media.jsonl").write_text(
+            "non json\n" + json.dumps({"ts": now, "status": "clean"}) + "\n",
+            encoding="utf-8",
+        )
+        self.assertEqual(stats.media_counts(self.base)["read"], 1)

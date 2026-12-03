@@ -27,12 +27,14 @@ from datetime import datetime, timedelta
 import config
 import outbound_queue
 import outbound_safety
+import stats
 
 ROME = config.resolve_timezone()
 STATE = os.path.join(str(config.BASE), "reminders_state.json")
 HEALTH = os.path.join(str(config.BASE), "health_state.json")
 DEFAULT_MIN_AGE_MINUTES = 30
 DEFAULT_COOLDOWN_HOURS = 12
+DEFAULT_LEAD_MIN_AGE_HOURS = 4
 MAX_LINES = 18
 
 
@@ -73,6 +75,8 @@ def collect(
     min_age_minutes: int = DEFAULT_MIN_AGE_MINUTES,
     deadline_hours: int = 48,
     expiring_days: int = 7,
+    leads: list[dict] | None = None,
+    min_lead_age_hours: float = DEFAULT_LEAD_MIN_AGE_HOURS,
 ) -> list[dict]:
     """Elementi che meritano un promemoria, con chiave stabile per il dedup."""
     now = now or datetime.now(ROME)
@@ -102,6 +106,24 @@ def collect(
                         "text": f"📅 {label} — tra {_age_text(hours * 60)} ({start.strftime('%d/%m %H:%M')})",
                         "sort": -hours,
                     })
+    # Richieste rimaste senza risposta: la definizione arriva da `stats`
+    # (stessa del KPI), così promemoria e dashboard non divergono.
+    for lead in leads or []:
+        hours = float(lead.get("hours") or 0)
+        if hours < float(min_lead_age_hours):
+            continue
+        phone = str(lead.get("phone") or "")
+        if not phone:
+            continue
+        items.append({
+            "key": f"lead:{phone}",
+            "kind": "lead",
+            "text": (
+                f"📨 Richiesta senza risposta da {_age_text(hours * 60)}"
+                f" · {lead.get('intent') or 'info'} · {phone}"
+            ),
+            "sort": -hours,
+        })
     for token in (health or {}).get("expiring") or []:
         if not isinstance(token, dict):
             continue
@@ -220,6 +242,7 @@ def run(
     force: bool = False,
     now: datetime | None = None,
     sender=None,
+    leads: list[dict] | None = None,
 ) -> dict:
     cfg = config.load()
     now = now or datetime.now(ROME)
@@ -230,6 +253,11 @@ def run(
             requests = approval_store.list_requests(300).get("recent") or []
         except Exception:
             requests = []
+    if leads is None:
+        try:
+            leads = stats.unanswered_leads()
+        except Exception:
+            leads = []
     if health is None:
         try:
             with open(health_path, encoding="utf-8") as handle:
@@ -238,7 +266,13 @@ def run(
             health = {}
     min_age = int(config.load().get("reminder_min_age_minutes") or DEFAULT_MIN_AGE_MINUTES)
     cooldown = int(config.load().get("reminder_cooldown_hours") or DEFAULT_COOLDOWN_HOURS)
-    items = collect(requests, health, now=now, min_age_minutes=min_age)
+    try:
+        lead_age = float(config.load().get("reminder_lead_min_age_hours")
+                         or DEFAULT_LEAD_MIN_AGE_HOURS)
+    except (TypeError, ValueError):
+        lead_age = float(DEFAULT_LEAD_MIN_AGE_HOURS)
+    items = collect(requests, health, now=now, min_age_minutes=min_age,
+                    leads=leads, min_lead_age_hours=lead_age)
     state = load_state(state_path)
     fresh = items if force else pending_items(items, state, now=now, cooldown_hours=cooldown)
     if not fresh:

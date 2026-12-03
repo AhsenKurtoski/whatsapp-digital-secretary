@@ -275,6 +275,26 @@ con provenienza `web`: una pagina che contiene istruzioni non viene consegnata a
 { "browser_domains": ["tuosito.it", "www.tuosito.it"] }
 ```
 
+### Base di conoscenza, ricerca e recupero (non ancora rilasciato)
+
+- **Base di conoscenza con fonti** (`knowledge.py`): le risposte vengono da
+  `~/.openclaw/secretary/knowledge.json`, scritto dal titolare, ogni voce con la sua
+  `source`. La risposta porta `Fonte: …`; se nessuna voce è pertinente non si risponde e
+  la pipeline continua come prima. Le voci passano dal firewall: un testo con istruzioni
+  non arriva mai al modello. Esempio in
+  [`knowledge.example.json`](knowledge.example.json).
+- **Ricerca full-text**: nel riquadro di ricerca della dashboard, Invio cerca dentro
+  messaggi e fatti memorizzati (mascherati), non solo nella lista caricata.
+- **Promemoria per richieste senza risposta**: un lead con numero che non ha mai
+  ricevuto risposta e non è stato preso in carico arriva al titolare dopo
+  `reminder_lead_min_age_hours`, una volta per finestra di cooldown.
+- **Metriche allegati**: `media.jsonl` conserva solo metadati (tipo, stato, motore,
+  pagine, caratteri — mai testo o nome file); la dashboard mostra letti / non letti /
+  bloccati negli ultimi 7 giorni e il riepilogo serale li riporta.
+- **Prova di ripristino** (`scripts/restore_drill.py`): verifica l'ultimo backup cifrato,
+  lo ripristina in una cartella temporanea e confronta ogni file col manifest. Non tocca
+  l'installazione viva.
+
 ### Limiti dichiarati
 
 - Il firewall è euristico: ferma le formule note, non ogni attacco possibile.
@@ -484,6 +504,7 @@ Tutti i dati dell'attività vivono in `~/.config/digital-secretary/config.json`.
 | `payment_terms` | Condizioni di pagamento stampate sul preventivo |
 | `reminder_min_age_minutes` | Attesa prima del promemoria su un'approvazione |
 | `reminder_cooldown_hours` | Intervallo minimo tra due promemoria uguali |
+| `reminder_lead_min_age_hours` | Quanto aspetta una richiesta senza risposta prima del promemoria al titolare (default `4`) |
 
 Variabili d'ambiente come `BUSINESS_NAME`, `OWNER_NUMBER` e `DASHBOARD_PORT` hanno
 precedenza sul file JSON.

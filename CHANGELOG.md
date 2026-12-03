@@ -25,6 +25,25 @@ project adheres to [Semantic Versioning](https://semver.org/).
   `leads_unanswered_rate` count leads whose number never received a bot reply and was
   never taken over by an operator. A lead without a number is not attributed to anyone.
 
+- **Knowledge base with sources** (`knowledge.py`): `knowledge.json` holds the
+  owner's price list, FAQs and documents, each entry with a `source`; `live.brief` answers
+  from it before the shared cache and appends `Fonte: …`. A missing or malformed file
+  changes nothing, and entries containing instructions are dropped by the firewall.
+- **Full-text search** (`/api/search`, dashboard): Enter in the conversation search box
+  queries messages and remembered facts through `memory.search` (redacted), not just the
+  list loaded in the browser.
+- **Unanswered-request reminders** (`reminders.py`): the `leads_unanswered` definition is
+  now shared with `stats.py`, and a lead older than `reminder_lead_min_age_hours` reaches
+  the owner once per cooldown window.
+- **Attachment observability** (`media.jsonl`, `stats.py`, digest): one metadata line per
+  verdict (kind, status, engine, pages, characters, never text or file name); dashboard
+  KPIs for read/unread/blocked over 7 days and a line in the evening digest.
+- **Restore drill** (`scripts/restore_drill.py`): verifies an encrypted backup, restores
+  it into a temporary folder and compares every file with the manifest; refuses a
+  non-empty target. The different-host restore is still a manual step.
+- **Robustness tests**: garbage, truncated and page-less PDFs, and an injection hidden in
+  a PDF annotation now have explicit cases.
+
 ### Fixed
 
 - **Metadata no longer counts as document text** (`pdf_scan.py`): a scan with a

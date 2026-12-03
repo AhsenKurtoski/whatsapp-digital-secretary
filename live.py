@@ -27,6 +27,7 @@ from pathlib import Path
 
 import cache as reply_cache
 import config
+import knowledge
 import lead_intel
 import memory
 import prompt_firewall
@@ -413,6 +414,16 @@ def brief(question: str, phone: str = "", name: str = "", base: Path | None = No
         trimmed.append({**item, "text": piece})
     document_text = trimmed
     answer, source = faq_answer(question, language)
+    if not answer:
+        # La base di conoscenza viene prima della cache: è specifica
+        # dell'attività e cita la sua fonte. Se il file manca o nessuna voce è
+        # pertinente resta vuota e si prosegue come sempre.
+        try:
+            entry = knowledge.answer(question)
+        except Exception:
+            entry = {}
+        if entry:
+            answer, source = entry["text"], "kb:" + str(entry["id"])
     if not answer and is_generic("x", question) and str(result.get("intent")) not in PERSONAL_INTENTS:
         answer = _cache().get(question) or ""
         source = "cache" if answer else ""
