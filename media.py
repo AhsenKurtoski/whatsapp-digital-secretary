@@ -46,6 +46,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
 import config
@@ -662,7 +663,49 @@ def _verdict(name: str, kind: str, size: int, status: str, text: str, engine: st
     }
 
 
-def process(path, language: str = "it") -> dict:
+def record_verdict(verdict: dict, base=None) -> dict:
+    """Scrive una riga di metadati su `media.jsonl` (mai contenuto o nome file).
+
+    Serve alla dashboard e al riepilogo per sapere quante scansioni restano
+    illeggibili e con quale motore: senza questo, un fallimento dell'OCR è
+    invisibile. Non vengono salvati testo, nome del file né errori (che possono
+    contenere un percorso): solo tipo, stato, motore, pagine e caratteri.
+    """
+    folder = Path(base or config.BASE)
+    row = {
+        "ts": datetime.now(UTC).isoformat(timespec="seconds"),
+        "kind": str(verdict.get("kind") or "")[:20],
+        "status": str(verdict.get("status") or "")[:20],
+        "engine": str(verdict.get("engine") or "")[:40],
+        "pages": int(verdict.get("pages") or 0),
+        "chars": int(verdict.get("chars") or 0),
+        "blocked": bool(verdict.get("blocked")),
+        "truncated": bool(verdict.get("truncated")),
+    }
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        log = folder / "media.jsonl"
+        # Il file non deve crescere senza limite su una macchina da 2 GB.
+        if log.is_file() and log.stat().st_size > 1_000_000:
+            kept = log.read_text(encoding="utf-8", errors="replace").splitlines()[-1000:]
+            log.write_text("\n".join(kept) + "\n", encoding="utf-8")
+        with open(log, "a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
+        os.chmod(log, 0o600)
+    except OSError:
+        pass
+    return row
+
+
+def process(path, language: str = "it", record: bool = True) -> dict:
+    """Legge un allegato e registra i metadati del verdetto (nessun contenuto)."""
+    verdict = _process(path, language)
+    if record:
+        record_verdict(verdict)
+    return verdict
+
+
+def _process(path, language: str = "it") -> dict:
     """Legge un allegato di qualunque tipo supportato e lo passa al firewall.
 
     Per i PDF delega a `pdf_scan.scan` (che è il percorso deterministico già
@@ -758,10 +801,16 @@ def summary(verdict: dict) -> str:
             "della richiesta del cliente."
         )
     if status in {UNAVAILABLE, ERROR, pdf_scan.ENCRYPTED}:
+        heard = kind == "audio"
+        ask = (
+            "chiedi al cliente di ripeterlo a voce o di scriverlo in due righe"
+            if heard else
+            "chiedi al cliente di rimandarlo o di scriverlo in due righe"
+        )
         return (
-            f"{name}: {label} non {('ascoltato' if kind == 'audio' else 'letto')} "
-            f"({verdict.get('error') or status}). Non dire di averlo {'ascoltato' if kind == 'audio' else 'letto'}: "
-            f"chiedi al cliente di ripetere a voce o di scriverlo in due righe."
+            f"{name}: {label} non {'ascoltato' if heard else 'letto'} "
+            f"({verdict.get('error') or status}). Non dire di averlo "
+            f"{'ascoltato' if heard else 'letto'}: {ask}."
         )
     if status == NO_TEXT:
         if kind == "audio":

@@ -293,6 +293,8 @@ select option{background:#081420}
         <p class="muted" data-i18n="conv.hint">Transcript WhatsApp in sola lettura. I dati personali sono mascherati; puoi prendere il controllo di una conversazione e restituirla a Gina quando vuoi.</p>
         <label class="sr-only" for="convSearch" data-i18n="conv.search">Cerca conversazione</label>
         <input class="input" id="convSearch" type="search" placeholder="Cerca nome, numero o messaggio…" data-i18n-ph="conv.search" style="max-width:360px">
+        <p class="muted" data-i18n="conv.searchHint">Premi Invio per cercare anche dentro i messaggi e la memoria, non solo nella lista.</p>
+        <div id="searchResults" class="muted" hidden></div>
         <div class="table-wrap"><table>
           <thead><tr>
             <th data-i18n="conv.col.last">Ultimo messaggio</th><th data-i18n="conv.col.name">Nome</th><th data-i18n="conv.col.phone">Numero</th>
@@ -1441,6 +1443,8 @@ const I18N={
     'nav.security':'Sicurezza','nav.system':'Sistema',
     'conv.title':'Conversazioni','conv.hint':'Transcript WhatsApp in sola lettura. I dati personali sono mascherati; puoi prendere il controllo di una conversazione e restituirla a Gina quando vuoi.',
     'conv.search':'Cerca nome, numero o messaggio…','conv.col.last':'Ultimo messaggio','conv.col.name':'Nome',
+    'conv.searchHint':'Premi Invio per cercare anche dentro i messaggi e la memoria, non solo nella lista.',
+    'conv.searchNone':'Nessun messaggio o fatto corrisponde.','conv.searchResults':'Risultati nei messaggi',
     'conv.col.phone':'Numero','conv.col.count':'Messaggi','conv.col.lang':'Lingua','conv.col.state':'Gestione',
     'conv.col.preview':'Anteprima','conv.take':'Prendi il controllo','conv.release':'Restituisci a Gina','conv.close':'Chiudi',
     'conv.empty':'Nessuna conversazione','conv.memory':'Memoria','conv.human':'Controllo umano','conv.open':'Apri',
@@ -1452,6 +1456,7 @@ const I18N={
     'stats.approved':'Preventivi approvati','stats.conversion':'Conversione lead','stats.response':'Tempo medio di risposta',
     'stats.score':'Score medio lead','stats.value':'Valore approvato','stats.handoffs':'Handoff attivi','stats.suspicious':'Messaggi sospetti',
     'stats.unanswered':'Richieste senza risposta',
+    'stats.mediaRead':'Allegati letti (7g)','stats.mediaUnread':'Allegati non letti (7g)','stats.mediaBlocked':'Allegati bloccati (7g)',
     'usage.title':'Quote AI','usage.apply':'Applica modello consigliato',
     'usage.requests':'richieste','usage.latency':'latenza media','usage.none':'Nessun dato di utilizzo ancora.',
     'usage.model':'Modello consigliato','usage.alerts':'Avvisi',
@@ -1521,6 +1526,8 @@ const I18N={
     'nav.security':'Security','nav.system':'System',
     'conv.title':'Conversations','conv.hint':'Read-only WhatsApp transcripts. Personal data is masked; you can take over a conversation and hand it back to Gina whenever you want.',
     'conv.search':'Search name, number or message…','conv.col.last':'Last message','conv.col.name':'Name',
+    'conv.searchHint':'Press Enter to search inside messages and memory too, not only in the list.',
+    'conv.searchNone':'No matching message or fact.','conv.searchResults':'Matches in messages',
     'conv.col.phone':'Number','conv.col.count':'Messages','conv.col.lang':'Language','conv.col.state':'Handling',
     'conv.col.preview':'Preview','conv.take':'Take over','conv.release':'Hand back to Gina','conv.close':'Close',
     'conv.empty':'No conversations','conv.memory':'Memory','conv.human':'Human takeover','conv.open':'Open',
@@ -1532,6 +1539,7 @@ const I18N={
     'stats.approved':'Approved quotes','stats.conversion':'Lead conversion','stats.response':'Average response time',
     'stats.score':'Average lead score','stats.value':'Approved value','stats.handoffs':'Active handoffs','stats.suspicious':'Suspicious messages',
     'stats.unanswered':'Unanswered requests',
+    'stats.mediaRead':'Attachments read (7d)','stats.mediaUnread':'Attachments not read (7d)','stats.mediaBlocked':'Attachments blocked (7d)',
     'usage.title':'AI quotas','usage.apply':'Apply recommended model',
     'usage.requests':'requests','usage.latency':'average latency','usage.none':'No usage data yet.',
     'usage.model':'Recommended model','usage.alerts':'Alerts',
@@ -1710,6 +1718,26 @@ function renderConversations(){
     <td><button class="btn ghost" type="button" data-phone="${esc(x.phone||'')}" onclick="openTranscript(this.dataset.phone)">${esc(t('conv.open'))}</button></td>
   </tr>`).join(''):`<tr><td colspan="8" class="empty">${esc(t('conv.empty'))}</td></tr>`;
 }
+async function searchMessages(){
+  const input=$('convSearch'); const box=$('searchResults');
+  if(!input||!box) return;
+  const q=input.value.trim();
+  if(q.length<2){ box.hidden=true; box.innerHTML=''; return; }
+  box.hidden=false; box.textContent='…';
+  try{
+    const r=await api('/api/search?q='+encodeURIComponent(q));
+    const rows=r.data||[];
+    box.innerHTML=rows.length
+      ? `<strong>${esc(t('conv.searchResults'))} (${rows.length})</strong>`+rows.map(row=>`
+        <div class="row" style="justify-content:space-between;gap:8px;margin-top:6px">
+          <span>${esc(row.name||row.phone||'')} · <span class="muted">${esc(row.type==='fact'?'memoria':'messaggio')}</span>
+          · ${esc(row.value||row.text||'')} <span class="muted">${esc(row.at?fmtDate(row.at):'')}</span></span>
+          <button class="btn ghost" type="button" data-phone="${esc(row.phone||'')}"
+                  onclick="openTranscript(this.dataset.phone)">${esc(t('conv.open'))}</button>
+        </div>`).join('')
+      : `<span class="muted">${esc(t('conv.searchNone'))}</span>`;
+  }catch(e){ box.textContent=String(e.message||e); }
+}
 async function openTranscript(phone){
   try{
     const r=await api('/api/conversations/'+encodeURIComponent(phone));
@@ -1784,6 +1812,9 @@ function renderStats(){
     ['stats.handoffs',Number(k.handoffs_active)||0],
     ['stats.suspicious',Number(k.suspicious_messages)||0],
     ['stats.unanswered',pct(k.leads_unanswered_rate)],
+    ['stats.mediaRead',Number(k.media_read)||0],
+    ['stats.mediaUnread',Number(k.media_unread)||0],
+    ['stats.mediaBlocked',Number(k.media_blocked)||0],
   ];
   const box=$('statsKpis');
   if(box) box.innerHTML=items.map(([key,value])=>`<div class="kpi"><small>${esc(t(key))}</small><strong>${esc(String(value))}</strong></div>`).join('');
@@ -1839,6 +1870,9 @@ async function initGina(){
   if($('handoffRelease')) $('handoffRelease').addEventListener('click',()=>setHandoff(false));
   if($('transcriptClose')) $('transcriptClose').addEventListener('click',()=>{$('transcriptCard').hidden=true;});
   if($('convSearch')) $('convSearch').addEventListener('input',renderConversations);
+  if($('convSearch')) $('convSearch').addEventListener('keydown',e=>{
+    if(e.key==='Enter'){ e.preventDefault(); searchMessages(); }
+  });
   if($('applyModelBtn')) $('applyModelBtn').addEventListener('click',applyModel);
   const nav=document.querySelector('nav.tabs');
   if(nav) nav.addEventListener('keydown',(e)=>{
