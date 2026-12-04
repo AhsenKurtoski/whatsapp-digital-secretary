@@ -105,6 +105,26 @@ class SiteBuildTests(unittest.TestCase):
         self.assertIn("analytics.js", index)
         self.assertNotIn("gtag(", index, "lo snippet GA deve essere esterno, non inline")
 
+    def test_gtm_container_is_opt_in_and_validated(self):
+        data = json.loads(self.config.read_text(encoding="utf-8"))
+        data["analytics"]["gtm_container_id"] = "GTM-TEST123"
+        self.write(data)
+        site_build.build(self.config, self.out)
+        config = (self.out / "assets" / "analytics.config.js").read_text(encoding="utf-8")
+        self.assertIn('"gtm": "GTM-TEST123"', config)
+        analytics = (self.out / "assets" / "analytics.js").read_text(encoding="utf-8")
+        self.assertIn("gtm.js?id=", analytics)
+        self.assertLess(
+            analytics.index("var gtm = String(config.gtm"),
+            analytics.index("document.head.appendChild"),
+            "il contenitore GTM deve essere creato solo dentro load(), dopo il consenso",
+        )
+        self.assertNotIn("noscript", analytics, "niente iframe GTM senza consenso")
+        data["analytics"]["gtm_container_id"] = "GTM-!"
+        self.write(data)
+        with self.assertRaises(SystemExit):
+            site_build.build(self.config, self.out)
+
     def test_invalid_ga_id_stops_the_build(self):
         data = json.loads(self.config.read_text(encoding="utf-8"))
         data["analytics"]["ga4_measurement_id"] = "UA-123"

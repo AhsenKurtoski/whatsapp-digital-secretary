@@ -57,14 +57,14 @@
   <h2>2. Quali dati tratta questo sito</h2>
   <ul>
     <li><strong>Dati tecnici di navigazione</strong> (indirizzo IP, agente utente, pagina richiesta, data e ora) registrati dal provider di hosting per sicurezza e disponibilità del servizio.</li>
-    <li><strong>Analytics</strong> (Google Analytics 4 e, se configurato, Cloudflare Web Analytics) solo dopo il consenso esplicito. Prima del consenso non viene caricato alcun tag di Google o di Cloudflare e nessuna richiesta parte verso terzi. Con Google Analytics l'indirizzo IP è anonimizzato e i segnali pubblicitari sono disattivati.</li>
+    <li><strong>Analytics</strong> (Google Tag Manager con Google Analytics 4 e, se configurato, Cloudflare Web Analytics) solo dopo il consenso esplicito. Prima del consenso non viene caricato alcun tag di Google o di Cloudflare e nessuna richiesta parte verso terzi. Con Google Analytics l'indirizzo IP è anonimizzato e i segnali pubblicitari sono disattivati.</li>
     <li><strong>Preferenza di consenso</strong> salvata nel browser nella chiave <code>gina_consent_v1</code>, per non mostrarti il banner a ogni visita.</li>
     <li><strong>Avviso informativo chiuso</strong> salvato nella chiave <code>gina_notice_v1</code>: quando non ci sono analytics attivi il sito mostra un avviso non bloccante e ricorda solo che lo hai chiuso. Non è un consenso e non viene inviato a nessuno.</li>
   </ul>
   <p>Il sito non ha moduli di contatto, non crea account e non richiede dati personali per essere consultato.</p>
 
   <h2>3. Cookie e storage locale</h2>
-  <p>Prima del consenso non viene installato alcun cookie di misurazione e nessuno script di terze parti viene caricato. Dopo il consenso, Google Analytics può impostare i cookie <code>_ga</code> e <code>_ga_*</code> per misurare le visite in forma aggregata. Cloudflare Web Analytics, quando attivo, è senza cookie. La preferenza di consenso è un dato tecnico salvato in <code>localStorage</code> e non viene inviata a terzi. Se il sito non ha analytics configurati non esiste alcun consenso da chiedere: l'avviso informativo si limita a spiegarlo e salva <code>gina_notice_v1</code> quando lo chiudi.</p>
+  <p>Prima del consenso non viene installato alcun cookie di misurazione e nessuno script di terze parti viene caricato. Dopo il consenso, Google Tag Manager carica i tag di misurazione (non imposta cookie propri) e Google Analytics può impostare i cookie <code>_ga</code> e <code>_ga_*</code> per misurare le visite in forma aggregata. Cloudflare Web Analytics, quando attivo, è senza cookie. La preferenza di consenso è un dato tecnico salvato in <code>localStorage</code> e non viene inviata a terzi. Se il sito non ha analytics configurati non esiste alcun consenso da chiedere: l'avviso informativo si limita a spiegarlo e salva <code>gina_notice_v1</code> quando lo chiudi.</p>
   <table class="cookie-table" id="cookie">
     <caption>Cookie e storage usati da questo sito</caption>
     <thead>
@@ -89,7 +89,7 @@
   <p>I dati analytics sono conservati per il periodo configurato nel servizio di misurazione (di norma 14 mesi). I log tecnici dell'hosting seguono la retention del provider, di norma pochi giorni.</p>
 
   <h2>6. Destinatari e trasferimenti</h2>
-  <p>I dati possono essere trattati dal provider di hosting e, se attivi, da Google Ireland Limited (Google Analytics) e Cloudflare, Inc. (Web Analytics). Questi fornitori possono trattare dati fuori dall'Unione Europea sulla base delle clausole contrattuali standard della Commissione Europea.</p>
+  <p>I dati possono essere trattati dal provider di hosting e, se attivi, da Google Ireland Limited (Google Tag Manager e Google Analytics) e Cloudflare, Inc. (Web Analytics). Questi fornitori possono trattare dati fuori dall'Unione Europea sulla base delle clausole contrattuali standard della Commissione Europea.</p>
 
   <h2>7. I tuoi diritti</h2>
   <p>Puoi chiedere accesso, rettifica, cancellazione, limitazione, opposizione e portabilità dei dati, e revocare il consenso in qualsiasi momento dal link <strong>Cookie</strong>. Condizioni d'uso del sito: <a href="{{BASE_URL}}/termini.html">termini</a>. Puoi inoltre proporre reclamo al Garante per la protezione dei dati personali (<a href="https://www.garanteprivacy.it" rel="noopener">garanteprivacy.it</a>).</p>

@@ -81,6 +81,7 @@ Modifica [`site/config.json`](../site/config.json):
 | `repo_url` | sì | Repository pubblico del progetto. |
 | `description` | sì | Descrizione di 50–165 caratteri, usata anche come meta description. |
 | `analytics.ga4_measurement_id` | no | ID GA4 `G-XXXXXXXXXX`. Vuoto = nessun Google Analytics. |
+| `analytics.gtm_container_id` | no | Contenitore Google Tag Manager `GTM-XXXXXXX`. Vuoto = nessun GTM. |
 | `analytics.cloudflare_token` | no | Token di Cloudflare Web Analytics (senza cookie). |
 | `verification.google` | no | Token del tag HTML di Google Search Console. |
 | `verification.bing` | no | Token `msvalidate.01` di Bing Webmaster Tools. |
@@ -98,6 +99,18 @@ producono tag.
 2. Copia l'ID di misurazione `G-…` e mettilo in `analytics.ga4_measurement_id`.
 3. Il sito carica GA4 solo dopo il consenso (Consent Mode v2, `analytics_storage`
    negato di default, IP anonimizzato, segnali pubblicitari disattivati).
+
+### Google Tag Manager
+
+1. Crea il contenitore in [tagmanager.google.com](https://tagmanager.google.com),
+   copia l'ID `GTM-…` e mettilo in `analytics.gtm_container_id`.
+2. Il contenitore viene caricato **solo dopo il consenso**, dallo stesso loader di
+   GA4: nessuna richiesta a `googletagmanager.com` prima di “Accetta”. L'iframe
+   `noscript` del codice standard è volutamente escluso, perché caricherebbe GTM
+   senza consenso e la CSP (`frame-src 'none'`) lo bloccherebbe.
+3. Se dentro GTM aggiungi un tag GA4 per lo stesso Measurement ID già impostato in
+   `analytics.ga4_measurement_id`, le visualizzazioni vengono contate due volte:
+   tieni il tag GA4 in **un solo posto** (GTM oppure config del sito).", 
 
 ### Google Search Console
 
