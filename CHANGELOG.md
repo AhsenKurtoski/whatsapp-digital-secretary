@@ -8,6 +8,27 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Gina brand everywhere**: the public site, Open Graph, JSON-LD `WebSite`/
+  `SoftwareApplication`, manifest, `llms.txt`, PDF metadata, bridge names and
+  user agents now say **Gina**, not a generic “Digital Secretary”. The site name
+  in search metadata is exactly `Gina`; Google and Bing/Yandex verification
+  tokens remain configurable and are checked in production.
+- **Webhook delivery queue** (`webhooks.py`): failed events are persisted in
+  `webhooks_queue.json`, retried with backoff by the watchdog, dropped after 24h
+  or six attempts, and keep the same `X-Gina-Delivery` id across retries. Receivers
+  can deduplicate; `--queue`, `--flush` and `--deliveries` show the state.
+- **Appointments complete** (`approval_store`, dashboard, bridge): update and
+  cancel requests use the same approval queue as creation. The Apps Script bridge
+  gets `updateEvent`/`cancelEvent`; the bot gets `request_calendar_update` and
+  `request_calendar_cancel`. gog remains the fallback for creation only.
+- **Quote close loop** (`approval_store`, `live`, dashboard): the quote email
+  tells the customer `ACCETTO <numero>` / `RIFIUTO <numero>`; only the registered
+  phone can change the status. The dashboard shows accepted/declined and can
+  record a phone acceptance manually.
+- **Golden conversations** (`tests/test_golden_conversations.py`): ten deterministic
+  scenarios cover knowledge sources, direct/base64/homoglyph/split/document
+  injections, blocked-turn recovery, unknown questions and English input.
+
 - **OCR for scanned PDFs** (`media.process`, `ocr_pdf`): a PDF with no text layer
   (a photo or a scan) is rendered and read instead of staying `no_text`. The chain is
   free-first: `pdftoppm` + `tesseract` locally, then Google AI Studio reading the PDF

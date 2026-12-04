@@ -81,7 +81,7 @@ def _request(config: dict, body: bytes) -> dict:
         headers={
             "Content-Type": "application/json; charset=utf-8",
             "Accept": "application/json",
-            "User-Agent": "DigitalSecretaryBridge/1.0",
+            "User-Agent": "GinaBridge/1.0",
         },
     )
     try:
@@ -154,6 +154,20 @@ def create_event(payload: dict, config: dict | None = None) -> dict:
     return (_post(config, "createEvent", payload).get("result") or {})
 
 
+def update_event(payload: dict, config: dict | None = None) -> dict:
+    config = config or load_config()
+    if not config:
+        raise BridgeError("bridge non configurato")
+    return (_post(config, "updateEvent", payload).get("result") or {})
+
+
+def cancel_event(payload: dict, config: dict | None = None) -> dict:
+    config = config or load_config()
+    if not config:
+        raise BridgeError("bridge non configurato")
+    return (_post(config, "cancelEvent", payload).get("result") or {})
+
+
 def new_secret() -> str:
     return secrets.token_urlsafe(36)
 
@@ -161,7 +175,7 @@ def new_secret() -> str:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Client bridge Google Digital Secretary")
+    parser = argparse.ArgumentParser(description="Client bridge Google per Gina")
     parser.add_argument("--config", default=DEFAULT_CONFIG)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("health")

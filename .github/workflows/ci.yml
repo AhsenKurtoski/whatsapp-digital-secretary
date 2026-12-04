@@ -77,6 +77,9 @@ jobs:
           python channels.py --self-test
           python fallback.py --self-test
           python browser.py --self-test
+          python webhooks.py --self-test
+          python production_check.py --self-test
+          python approval_mcp.py --self-test
 
       - name: Test signed bridge client
         run: python google-bridge/test_bridge.py

@@ -249,6 +249,19 @@ def check(dry: bool = False) -> dict:
         except Exception as exc:
             log(f"queue retry skipped: {exc}")
 
+    # Webhook falliti: stesso evento, stesso id, così il ricevente deduplica.
+    if not dry:
+        try:
+            import webhooks as _webhooks
+
+            flushed_hooks = _webhooks.flush()
+            if flushed_hooks["sent"] or flushed_hooks["dropped"] or flushed_hooks["pending"]:
+                result["actions"].append(
+                    "webhook-retry sent={sent} dropped={dropped} pending={pending}".format(**flushed_hooks)
+                )
+        except Exception as exc:
+            log(f"webhook retry skipped: {exc}")
+
     state["last_check"] = result["ts"]
     state["last_result"] = {
         "gateway": result["gateway_health"],

@@ -1,4 +1,4 @@
-# Gina — WhatsApp Digital Secretary
+# Gina — WhatsApp digital secretary
 #
 # Strumenti di sviluppo e CI. Installazione:
 #   python3 -m pip install -r requirements-dev.txt

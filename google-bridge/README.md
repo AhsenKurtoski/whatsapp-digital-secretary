@@ -38,7 +38,7 @@ Lo script:
 
 1. installa il progetto in `~/.openclaw/secretary/google-bridge`;
 2. avvia `clasp login` se non hai ancora un accesso: scegli l'account Google dell'attività;
-3. crea un progetto Apps Script **privato** chiamato `Digital Secretary Bridge`;
+3. crea un progetto Apps Script **privato** chiamato `Gina Bridge`;
 4. genera un segreto casuale in `Config.gs` (non lo stampa);
 5. carica `Code.gs` e `appsscript.json`, crea il deployment web e salva l'URL in
    `~/.openclaw/secretary/google_bridge.json`;

@@ -248,6 +248,50 @@ TOOLS = [
             "required": ["summary", "start", "end"],
         },
     },
+    {
+        "name": "request_calendar_update",
+        "description": (
+            "Chiede al titolare di modificare un appuntamento Google Calendar esistente. "
+            "Non modifica nulla: la modifica parte solo dopo l'approvazione."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "event_id": {"type": "string", "description": "ID dell'evento Google Calendar da modificare."},
+                "summary": {"type": "string", "description": "Nuovo titolo dell'appuntamento."},
+                "start": {"type": "string", "description": "Nuovo inizio ISO 8601."},
+                "end": {"type": "string", "description": "Nuova fine ISO 8601."},
+                "timezone": {"type": "string", "description": "Fuso orario IANA, default Europe/Rome."},
+                "location": {"type": "string", "description": "Luogo o link della call."},
+                "description": {"type": "string", "description": "Note per l'appuntamento."},
+                "client_name": {"type": "string", "description": "Nome del cliente, se noto."},
+                "client_phone": {"type": "string", "description": "Numero WhatsApp del cliente, se noto."},
+                "reason": {"type": "string", "description": "Perché il titolare dovrebbe approvare la modifica."},
+            },
+            "required": ["event_id", "summary", "start", "end"],
+        },
+    },
+    {
+        "name": "request_calendar_cancel",
+        "description": (
+            "Chiede al titolare di annullare un appuntamento Google Calendar. "
+            "Non cancella nulla: l'annullamento parte solo dopo l'approvazione."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "event_id": {"type": "string", "description": "ID dell'evento Google Calendar da annullare."},
+                "summary": {"type": "string", "description": "Titolo dell'evento, se noto."},
+                "description": {"type": "string", "description": "Motivo dell'annullamento."},
+                "client_name": {"type": "string", "description": "Nome del cliente, se noto."},
+                "client_phone": {"type": "string", "description": "Numero WhatsApp del cliente, se noto."},
+                "reason": {"type": "string", "description": "Perché il titolare dovrebbe approvare l'annullamento."},
+            },
+            "required": ["event_id"],
+        },
+    },
 ]
 
 
@@ -584,11 +628,31 @@ def _handle_tool(name: str, arguments: dict) -> dict:
         request = append_request(
             "calendar",
             {
+                "action": "create",
                 "summary": arguments.get("summary"),
                 "start": arguments.get("start"),
                 "end": arguments.get("end"),
                 "timezone": arguments.get("timezone") or "Europe/Rome",
                 "attendees": arguments.get("attendees") or [],
+                "location": arguments.get("location") or "",
+                "description": arguments.get("description") or "",
+            },
+            client_name=str(arguments.get("client_name") or ""),
+            client_phone=str(arguments.get("client_phone") or ""),
+            reason=str(arguments.get("reason") or ""),
+        )
+        return _result(request["id"], "calendar")
+    if name in {"request_calendar_update", "request_calendar_cancel"}:
+        action = "update" if name.endswith("_update") else "cancel"
+        request = append_request(
+            "calendar",
+            {
+                "action": action,
+                "event_id": arguments.get("event_id"),
+                "summary": arguments.get("summary"),
+                "start": arguments.get("start"),
+                "end": arguments.get("end"),
+                "timezone": arguments.get("timezone") or "Europe/Rome",
                 "location": arguments.get("location") or "",
                 "description": arguments.get("description") or "",
             },
@@ -609,7 +673,8 @@ def self_test() -> int:
     names = [str(tool.get("name") or "") for tool in TOOLS]
     expected = {
         "client_brief", "read_web_page", "remember_fact", "list_quotes", "request_email",
-        "request_calendar", "request_quote", "request_quote_resend",
+        "request_calendar", "request_calendar_update", "request_calendar_cancel",
+        "request_quote", "request_quote_resend",
     }
     if set(names) != expected or len(names) != len(expected):
         print(f"MCP SELF-TEST FAIL: tool inattesi {names}", file=sys.stderr)

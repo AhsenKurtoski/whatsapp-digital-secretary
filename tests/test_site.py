@@ -61,6 +61,26 @@ class SiteBuildTests(unittest.TestCase):
         self.assertIn("Content-Security-Policy", headers)
         self.assertIn("Strict-Transport-Security", headers)
 
+    def test_public_brand_is_gina_in_search_metadata(self):
+        config = json.loads((ROOT / "site" / "config.json").read_text(encoding="utf-8"))
+        self.assertEqual(config["site_name"], "Gina")
+        self.assertIn("Gina", config["description"])
+        site_build.build(ROOT / "site" / "config.json", self.out)
+        index = (self.out / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<title>Gina", index)
+        self.assertIn('<meta property="og:site_name" content="Gina">', index)
+        self.assertIn('<meta name="application-name" content="Gina">', index)
+        self.assertIn('<meta name="apple-mobile-web-app-title" content="Gina">', index)
+        self.assertIn('"brand": {"@type": "Brand", "name": "Gina"}', index)
+        self.assertIn('"name": "Gina"', index)
+        self.assertIn('"alternateName": "Gina — Segretaria digitale WhatsApp"', index)
+        manifest = json.loads((self.out / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["name"], "Gina")
+        self.assertEqual(manifest["short_name"], "Gina")
+        llms = (self.out / "llms.txt").read_text(encoding="utf-8")
+        self.assertTrue(llms.startswith("# Gina\n"), llms[:80])
+        self.assertNotIn("WhatsApp Digital Secretary", llms)
+
     def test_verification_tokens_become_meta_tags(self):
         data = json.loads(self.config.read_text(encoding="utf-8"))
         data["verification"] = {"google": "google-token-123", "bing": "BING123456", "yandex": "yandex-token"}
