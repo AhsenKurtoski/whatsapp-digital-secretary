@@ -37,7 +37,7 @@ if [ ! -f ".clasp.json" ]; then
   echo "Creo il progetto Apps Script privato…"
   cp -f Code.gs /tmp/digital-secretary-bridge-Code.gs
   cp -f appsscript.json /tmp/digital-secretary-bridge-appsscript.json
-  if ! CREATE_OUT="$("${CLASP[@]}" create --type standalone --title "Digital Secretary Bridge" --rootDir . 2>&1)"; then
+  if ! CREATE_OUT="$("${CLASP[@]}" create --type standalone --title "Gina Bridge" --rootDir . 2>&1)"; then
     printf '%s\n' "$CREATE_OUT"
     if printf '%s' "$CREATE_OUT" | grep -q "has not enabled the Apps Script API"; then
       cat <<'MSG' >&2
@@ -93,13 +93,13 @@ fi
 
 echo "Creo il deployment web…"
 if [ -n "$VER" ]; then
-  OUT="$("${CLASP[@]}" deploy --version "$VER" --description "Digital Secretary bridge $(date +%F)" 2>&1)" || {
+  OUT="$("${CLASP[@]}" deploy --version "$VER" --description "Gina bridge $(date +%F)" 2>&1)" || {
     printf '%s\n' "$OUT"
     echo "Deployment non riuscito. Apri il progetto con: ${CLASP[*]} open" >&2
     exit 1
   }
 else
-  OUT="$("${CLASP[@]}" deploy --description "Digital Secretary bridge $(date +%F)" 2>&1)" || {
+  OUT="$("${CLASP[@]}" deploy --description "Gina bridge $(date +%F)" 2>&1)" || {
     printf '%s\n' "$OUT"
     echo "Deployment non riuscito. Apri il progetto con: ${CLASP[*]} open" >&2
     exit 1

@@ -39,11 +39,15 @@ from pathlib import Path
 
 import config
 
-EVENTS = ("lead.created", "quote.created", "quote.approved", "appointment.created", "handoff.started")
+EVENTS = ("lead.created", "quote.created", "quote.approved", "appointment.created",
+          "appointment.updated", "appointment.cancelled", "handoff.started")
 MAX_ENDPOINTS = 20
 TIMEOUT = 5.0
 RETRIES = 1
 SIGNATURE_TOLERANCE_SECONDS = 300
+MAX_ATTEMPTS = 6
+MAX_AGE_SECONDS = 24 * 60 * 60
+_QUEUE_LOCK = threading.RLock()
 
 
 def signature(secret: str, timestamp: int, body: bytes) -> str:
@@ -105,6 +109,10 @@ def config_path(base: Path | None = None) -> Path:
 
 def log_path(base: Path | None = None) -> Path:
     return _base(base) / "webhooks.log"
+
+
+def queue_path(base: Path | None = None) -> Path:
+    return _base(base) / "webhooks_queue.json"
 
 
 def _load(base: Path | None = None) -> dict:
@@ -188,20 +196,19 @@ def remove_endpoint(endpoint_id: int, base: Path | None = None) -> bool:
     return False
 
 
-def _post(url: str, body: bytes, secret: str) -> tuple[bool, int, str]:
+def _post(url: str, body: bytes, secret: str, delivery_id: str = "") -> tuple[bool, int, str]:
     timestamp = int(time.time())
-    request = urllib.request.Request(
-        url,
-        data=body,
-        headers={
-            "Content-Type": "application/json; charset=utf-8",
-            "User-Agent": "Gina-Secretary/1.0",
-            "X-Gina-Signature": signature(secret, timestamp, body),
-            "X-Gina-Timestamp": str(timestamp),
-            "X-Gina-Event": json.loads(body.decode("utf-8")).get("event", ""),
-        },
-        method="POST",
-    )
+    payload = json.loads(body.decode("utf-8"))
+    headers = {
+        "Content-Type": "application/json; charset=utf-8",
+        "User-Agent": "Gina-Secretary/1.0",
+        "X-Gina-Signature": signature(secret, timestamp, body),
+        "X-Gina-Timestamp": str(timestamp),
+        "X-Gina-Event": str(payload.get("event") or ""),
+    }
+    if delivery_id:
+        headers["X-Gina-Delivery"] = delivery_id
+    request = urllib.request.Request(url, data=body, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
             return 200 <= response.status < 300, int(response.status), ""
@@ -211,11 +218,103 @@ def _post(url: str, body: bytes, secret: str) -> tuple[bool, int, str]:
         return False, 0, str(exc)[:200]
 
 
+def _queue_load(base: Path | None = None) -> dict:
+    try:
+        data = json.loads(queue_path(base).read_text(encoding="utf-8"))
+    except Exception:
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    items = data.get("items")
+    data["items"] = items if isinstance(items, list) else []
+    return data
+
+
+def _queue_save(data: dict, base: Path | None = None) -> None:
+    path = queue_path(base)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
+def _enqueue(item: dict, base: Path | None = None) -> None:
+    with _QUEUE_LOCK:
+        data = _queue_load(base)
+        data["items"].append(item)
+        _queue_save(data, base)
+
+
+def queue_status(base: Path | None = None) -> dict:
+    with _QUEUE_LOCK:
+        items = _queue_load(base)["items"]
+    oldest = min((float(item.get("created_ts") or 0) for item in items), default=0)
+    return {
+        "pending": len(items),
+        "oldest": datetime.fromtimestamp(oldest).isoformat(timespec="seconds") if oldest else "",
+        "attempts": sum(int(item.get("attempts") or 0) for item in items),
+    }
+
+
+def flush(base: Path | None = None, now: float | None = None,
+          max_attempts: int = MAX_ATTEMPTS) -> dict:
+    """Ritenta le consegne fallite senza cambiare l'id dell'evento.
+
+    Lo stesso `X-Gina-Delivery` viene rimandato: chi riceve può scartare il
+    duplicato. Dopo 24 ore o il numero massimo di tentativi l'evento viene
+    scartato e registrato, non inviato in blocco.
+    """
+    stamp = float(now if now is not None else time.time())
+    outcome = {"attempted": 0, "sent": 0, "dropped": 0, "pending": 0}
+    with _QUEUE_LOCK:
+        data = _queue_load(base)
+        keep: list[dict] = []
+        for item in data["items"]:
+            age = stamp - float(item.get("created_ts") or stamp)
+            attempts = int(item.get("attempts") or 0)
+            if age > MAX_AGE_SECONDS or attempts >= max_attempts:
+                outcome["dropped"] += 1
+                _log(base, str(item.get("event") or ""), str(item.get("url") or ""),
+                     False, 0, "scartato: troppi tentativi o troppo vecchio")
+                continue
+            if stamp < float(item.get("next_attempt_ts") or 0):
+                keep.append(item)
+                continue
+            outcome["attempted"] += 1
+            ok, status, error = _post(
+                str(item.get("url") or ""),
+                str(item.get("body") or "").encode("utf-8"),
+                str(item.get("secret") or ""),
+                str(item.get("delivery_id") or ""),
+            )
+            if ok:
+                outcome["sent"] += 1
+                _log(base, str(item.get("event") or ""), str(item.get("url") or ""), True, status, "")
+                continue
+            item["attempts"] = attempts + 1
+            item["last_error"] = str(error or "")[:200]
+            # Backoff crescente, ma il watchdog passa ogni due minuti.
+            delay = min(3600, 60 * (2 ** max(0, attempts)))
+            item["next_attempt_ts"] = stamp + delay
+            keep.append(item)
+            _log(base, str(item.get("event") or ""), str(item.get("url") or ""), False, status, error)
+        data["items"] = keep
+        _queue_save(data, base)
+        outcome["pending"] = len(keep)
+    return outcome
+
+
 def emit(event: str, data: dict | None = None, base: Path | None = None) -> dict:
-    """Consegna un evento a tutti gli endpoint attivi interessati."""
+    """Consegna un evento a tutti gli endpoint attivi interessati.
+
+    Se un endpoint non risponde, l'evento resta in coda con lo stesso id:
+    il retry è idempotente e il ricevente può scartare il duplicato.
+    """
     if event not in EVENTS:
         raise ValueError(f"evento sconosciuto: {event}")
+    delivery_id = "evt-" + secrets.token_hex(8)
     payload = {
+        "id": delivery_id,
         "event": event,
         "sent_at": datetime.now(config.resolve_timezone()).isoformat(timespec="seconds"),
         "data": data if isinstance(data, dict) else {},
@@ -229,13 +328,33 @@ def emit(event: str, data: dict | None = None, base: Path | None = None) -> dict
         status = 0
         error = ""
         for attempt in range(RETRIES + 1):
-            ok, status, error = _post(str(item.get("url")), body, str(item.get("secret") or ""))
+            ok, status, error = _post(
+                str(item.get("url")), body, str(item.get("secret") or ""), delivery_id
+            )
             if ok:
                 break
             time.sleep(0.2 * (attempt + 1))
+        if not ok:
+            _enqueue({
+                "delivery_id": delivery_id,
+                "endpoint_id": item.get("id"),
+                "url": item.get("url"),
+                "secret": item.get("secret"),
+                "event": event,
+                "body": body.decode("utf-8"),
+                "attempts": 0,
+                "created_ts": time.time(),
+                "next_attempt_ts": time.time() + 60,
+                "last_error": str(error or "")[:200],
+            }, base)
         results.append({"id": item.get("id"), "ok": ok, "status": status, "error": error})
         _log(base, event, item.get("url"), ok, status, error)
-    return {"ok": all(r["ok"] for r in results) if results else True, "deliveries": results}
+    return {
+        "ok": all(r["ok"] for r in results) if results else True,
+        "delivery_id": delivery_id,
+        "queued": queue_status(base)["pending"],
+        "deliveries": results,
+    }
 
 
 def _log(base: Path | None, event: str, url: str, ok: bool, status: int, error: str) -> None:
@@ -298,16 +417,21 @@ def self_test() -> None:
         def log_message(self, *args):
             return
 
+        fail = True
+
         def do_POST(self):  # noqa: N802
             length = int(self.headers.get("Content-Length") or 0)
             body = self.rfile.read(length)
             received.append({
+                "path": urllib.parse.urlparse(self.path).path,
                 "body": body,
                 "signature": self.headers.get("X-Gina-Signature"),
                 "timestamp": self.headers.get("X-Gina-Timestamp"),
                 "event": self.headers.get("X-Gina-Event"),
+                "delivery": self.headers.get("X-Gina-Delivery"),
             })
-            self.send_response(200)
+            status = 500 if self.path == "/fail" and type(self).fail else 200
+            self.send_response(status)
             self.send_header("Content-Length", "2")
             self.end_headers()
             self.wfile.write(b"ok")
@@ -355,6 +479,20 @@ def self_test() -> None:
             emit("quote.created", {}, base=base)
             assert len(received) == 1, received
 
+            # Endpoint guasto: l'evento va in coda con lo stesso id, non si perde.
+            fail_url = f"http://127.0.0.1:{server.server_port}/fail"
+            add_endpoint(fail_url, ["quote.created"], secret="s3cret", base=base)
+            failed = emit("quote.created", {"number": "PREV-1"}, base=base)
+            assert failed["ok"] is False and failed["queued"] == 1, failed
+            queued = [row for row in received if row["path"] == "/fail"]
+            assert queued and queued[0]["delivery"], queued
+            assert json.loads(queued[0]["body"])["id"] == queued[0]["delivery"]
+            Sink.fail = False
+            flushed = flush(base=base, now=time.time() + 61)
+            assert flushed["sent"] == 1 and flushed["pending"] == 0, flushed
+            assert [row for row in received if row["path"] == "/fail"][-1]["delivery"] == queued[0]["delivery"]
+            assert queue_status(base)["pending"] == 0
+
             assert test_endpoint(1, base)["ok"] is True
             assert deliveries(10, base)
             assert remove_endpoint(1, base) is True
@@ -378,6 +516,8 @@ def main() -> int:
     parser.add_argument("--remove", type=int, default=0)
     parser.add_argument("--test", type=int, default=0)
     parser.add_argument("--deliveries", action="store_true")
+    parser.add_argument("--queue", action="store_true")
+    parser.add_argument("--flush", action="store_true")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -394,6 +534,12 @@ def main() -> int:
             return 0
         if args.test:
             print(json.dumps(test_endpoint(args.test), ensure_ascii=False))
+            return 0
+        if args.flush:
+            print(json.dumps(flush(), ensure_ascii=False))
+            return 0
+        if args.queue:
+            print(json.dumps(queue_status(), ensure_ascii=False, indent=2))
             return 0
     except ValueError as exc:
         print(f"webhooks: {exc}", file=sys.stderr)

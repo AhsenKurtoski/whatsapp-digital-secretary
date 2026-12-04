@@ -1,6 +1,6 @@
-# WhatsApp Digital Secretary
+# Gina — WhatsApp Digital Secretary
 
-> **Official source repository** for the self-hosted WhatsApp Digital Secretary.
+> **Official source repository** for Gina, the self-hosted WhatsApp digital secretary.
 > This is an independent project: it is not a WhatsApp/Meta product and is not
 > affiliated with WhatsApp or Meta.
 
@@ -108,6 +108,9 @@ explicit approval.
   responsive HTML template server-side (violet/cyan on deep indigo, quote summary,
   buttons and footer). Preview it in the dashboard before approving; there are no
   remote images, web fonts or tracking pixels.
+- **Quote close loop** — the customer accepts or declines from the registered
+  WhatsApp number with `ACCETTO <number>` / `RIFIUTO <number>`; the dashboard shows
+  the result, and the owner can record a phone acceptance manually.
 - **Manual quotes from the dashboard** — *Nuovo preventivo* lets the owner create a
   branded PDF without the bot, the AI provider or WhatsApp: items, discount, VAT,
   validity and notes, totals recalculated server-side, then the usual approval step.

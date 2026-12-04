@@ -179,9 +179,11 @@ transizione di 30 giorni e rifiutabile subito con `allow_legacy=False`.
 timestamp non valido, self-test) e `tests/test_gina_platform.py` (WebhookTests);
 [`docs/WEBHOOKS.md`](WEBHOOKS.md) contiene anche la verifica Node.
 
-**Rischio residuo.** Un replay **dentro** i cinque minuti non è distinguibile
-senza un registro degli identificativi di consegna: la finestra breve e
-l'approvazione umana delle azioni critiche limitano il danno, non lo azzerano.
+**Rischio residuo.** Gina ora manda `X-Gina-Delivery`, stabile nei retry, e
+ritenta gli eventi falliti dalla coda. Un replay **dentro** i cinque minuti resta
+possibile se il ricevente non conserva gli id già visti: la finestra breve,
+l'idempotenza lato consumer e l'approvazione umana delle azioni critiche limitano
+il danno, non lo azzerano.
 
 ### 6. Raffiche, doppioni e messaggi di cortesia a vuoto
 

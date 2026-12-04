@@ -1177,7 +1177,11 @@ function moneyText(value, currency){
   const n=Number(value).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
   return cur==='EUR' ? '€ '+n : n+' '+cur;
 }
-function approvalType(x){ return x.type==='calendar' ? 'Appuntamento' : (x.type==='quote' ? 'Preventivo' : 'Email'); }
+function approvalType(x){
+  if(x.type!=='calendar') return x.type==='quote' ? 'Preventivo' : 'Email';
+  const a=String((x.payload||{}).action||'create');
+  return a==='cancel' ? 'Appuntamento · annulla' : (a==='update' ? 'Appuntamento · modifica' : 'Appuntamento');
+}
 function approvalStatus(x){
   const s=String(x.status||'');
   const cls=s==='approved'?'ok':(s==='failed'?'bad':(s==='rejected'?'gold':''));
@@ -1186,9 +1190,13 @@ function approvalStatus(x){
 function approvalCard(x){
   const p=x.payload||{};
   const isQuote=x.type==='quote';
+  const calAction=String(p.action||'create');
+  const calVerb=calAction==='cancel'?'annulla':(calAction==='update'?'aggiorna':'crea');
   const details = x.type==='calendar'
-    ? `<div class="kv"><span>Quando</span><span>${esc(fmtDate(p.start))} → ${esc(fmtDate(p.end))}</span></div>
-       <div class="kv"><span>Invitati</span><span>${esc((p.attendees||[]).join(', ')||'nessuno')}</span></div>`
+    ? (calAction==='cancel'
+      ? `<div class="kv"><span>Evento</span><span class="mono">${esc(p.event_id||'—')}</span></div>`
+      : `<div class="kv"><span>Quando</span><span>${esc(fmtDate(p.start))} → ${esc(fmtDate(p.end))}</span></div>
+       <div class="kv"><span>Invitati</span><span>${esc((p.attendees||[]).join(', ')||'nessuno')}</span></div>${calAction==='update'?`<div class="kv"><span>Evento</span><span class="mono">${esc(p.event_id||'—')}</span></div>`:''}`)
     : isQuote
       ? `<div class="kv"><span>A</span><span>${esc(p.to||'—')}</span></div>
          <div class="kv"><span>Numero</span><span class="mono">${esc(p.number||'—')}</span></div>
@@ -1209,7 +1217,7 @@ function approvalCard(x){
     ${pdfLink}
     ${(x.type==='email'||x.type==='quote')&&p.html?`<details class="mailprev"><summary>Anteprima email HTML${isQuote?' con PDF':''}</summary><iframe title="Anteprima email" sandbox loading="lazy" srcdoc="${esc(p.html)}"></iframe></details>`:''}
     ${body?`<pre class="pre" style="max-height:180px;margin:10px 0">${esc(body)}</pre>`:''}
-    ${x.status==='pending'?`<div class="row"><button class="btn primary" data-approve="${esc(x.id)}" type="button">Approva e ${x.type==='calendar'?'crea':'invia'}</button><button class="btn danger" data-reject="${esc(x.id)}" type="button">Rifiuta</button></div>`:''}
+    ${x.status==='pending'?`<div class="row"><button class="btn primary" data-approve="${esc(x.id)}" type="button">Approva e ${x.type==='calendar'?calVerb:'invia'}</button><button class="btn danger" data-reject="${esc(x.id)}" type="button">Rifiuta</button></div>`:''}
     ${x.result?`<div class="sub ok" style="margin-top:8px">${esc(x.result)}</div>`:''}
     ${x.error?`<div class="sub danger" style="margin-top:8px">${esc(x.error)}</div>`:''}
   </div>`;
@@ -1261,6 +1269,8 @@ $('approvalsList').addEventListener('click', async (e)=>{
   finally{ (a||r).disabled=false; }
 });
 function quoteStatusChip(x){
+  if(x.customer_status==='accepted') return '<span class="chip ok">accettato dal cliente</span>';
+  if(x.customer_status==='declined') return '<span class="chip bad">rifiutato dal cliente</span>';
   if(x.status==='approved') return '<span class="chip ok">inviato</span>';
   if(x.status==='failed') return '<span class="chip bad">fallito</span>';
   if(x.status==='rejected') return '<span class="chip gold">rifiutato</span>';
@@ -1290,7 +1300,10 @@ function renderQuotes(d){
     const pdf=x.has_pdf?`<a class="btn" href="/api/quotes/${encodeURIComponent(x.id)}.pdf" target="_blank" rel="noopener">PDF</a>`:'';
     const email=x.has_pdf?`<button class="btn ghost" type="button" data-quote-action="email" data-quote-id="${esc(x.id)}" title="Anteprima email">Anteprima</button>`:'';
     const dup=`<button class="btn ghost" type="button" data-quote-action="duplicate" data-quote-id="${esc(x.id)}" title="Duplica questo preventivo">Duplica</button>`;
-    return `<tr><td class="muted">${fmtDate(x.created_at)}</td><td class="mono">${esc(x.number||'—')}</td><td>${esc(x.client||'—')}<div class="muted" style="font-size:11px">${esc(x.email||'')}</div></td><td>${esc(moneyText(x.total,x.currency))}</td><td>${quoteExpiry(x)}</td><td>${quoteStatusChip(x)}</td><td><div class="row" style="gap:6px;flex-wrap:wrap">${pdf}${email}${dup}</div></td></tr>`;
+    const mark=x.status==='approved'&&!x.customer_status
+      ? `<button class="btn ghost" type="button" data-quote-customer="accepted" data-quote-id="${esc(x.id)}">Accettato</button><button class="btn ghost" type="button" data-quote-customer="declined" data-quote-id="${esc(x.id)}">Rifiutato</button>`
+      : '';
+    return `<tr><td class="muted">${fmtDate(x.created_at)}</td><td class="mono">${esc(x.number||'—')}</td><td>${esc(x.client||'—')}<div class="muted" style="font-size:11px">${esc(x.email||'')}</div></td><td>${esc(moneyText(x.total,x.currency))}</td><td>${quoteExpiry(x)}</td><td>${quoteStatusChip(x)}</td><td><div class="row" style="gap:6px;flex-wrap:wrap">${pdf}${email}${dup}${mark}</div></td></tr>`;
   }).join('') : `<tr><td colspan="7" class="empty">${q?'Nessun preventivo corrisponde alla ricerca.':'Nessun preventivo. Creane uno demo per vedere il layout.'}</td></tr>`;
 }
 let kbEditing=null;
@@ -1418,7 +1431,21 @@ $('closeQuoteBuilder').addEventListener('click',()=>{ $('quoteBuilderCard').hidd
 $('addQuoteItem').addEventListener('click',()=>addQuoteItem());
 $('createQuoteBtn').addEventListener('click',submitQuote);
 $('quoteSearch').addEventListener('input',()=>renderQuotes(state.quotes));
-$('quotesBody').addEventListener('click',(e)=>{
+$('quotesBody').addEventListener('click', async (e)=>{
+  const cust=e.target.closest('button[data-quote-customer]');
+  if(cust){
+    const id=cust.getAttribute('data-quote-id');
+    const status=cust.getAttribute('data-quote-customer');
+    if(!confirm(status==='accepted'?'Segnare il preventivo come accettato dal cliente?':'Segnare il preventivo come rifiutato dal cliente?')) return;
+    cust.disabled=true;
+    try{
+      const r=await api('/api/quotes/'+encodeURIComponent(id)+'/customer',{method:'POST',body:JSON.stringify({status})});
+      toast(status==='accepted'?'Preventivo accettato.':'Preventivo rifiutato.');
+      renderQuotes(r.data||{});
+    }catch(err){ toast(t('lbl.error')+': '+err.message,true); }
+    finally{ cust.disabled=false; }
+    return;
+  }
   const b=e.target.closest('button[data-quote-action]');
   if(!b) return;
   const id=b.getAttribute('data-quote-id');

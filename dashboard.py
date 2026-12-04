@@ -1070,6 +1070,9 @@ def quotes_data(limit: int = 60) -> dict:
             "valid_until": valid_until,
             "days_left": days_left,
             "expired": bool(days_left is not None and days_left < 0),
+            "customer_status": row.get("customer_status") or "",
+            "customer_responded_at": row.get("customer_responded_at") or "",
+            "customer_source": row.get("customer_source") or "",
             "result": row.get("result") or "",
             "error": row.get("error") or "",
             "has_pdf": approval_store.quote_path(row) is not None,
@@ -1500,6 +1503,7 @@ def send_test_email() -> dict:
 
 
 def _execute_calendar(payload: dict) -> str:
+    action = str(payload.get("action") or "create").strip().lower()
     bridge = None
     if bridge_client is not None:
         try:
@@ -1507,9 +1511,19 @@ def _execute_calendar(payload: dict) -> str:
         except Exception as exc:
             log(f"bridge config error: {str(exc)[:180]}")
     if bridge:
-        result = bridge_client.create_event(payload, bridge)
+        if action == "update":
+            result = bridge_client.update_event(payload, bridge)
+        elif action == "cancel":
+            result = bridge_client.cancel_event(payload, bridge)
+        else:
+            result = bridge_client.create_event(payload, bridge)
         event_id = str((result or {}).get("id") or "")
-        return f"Evento creato: {payload.get('summary')} via bridge Google" + (f" (id {event_id})" if event_id else "")
+        labels = {"create": "Evento creato", "update": "Evento aggiornato", "cancel": "Evento annullato"}
+        label = labels.get(action, "Evento creato")
+        return f"{label}: {payload.get('summary') or event_id} via bridge Google" + (f" (id {event_id})" if event_id else "")
+
+    if action != "create":
+        raise RuntimeError("modifica e annullamento richiedono il bridge Google configurato")
 
     cmd = [
         GOG, "--account", GOOGLE_ACCOUNT, "--json", "--no-input",
@@ -1559,9 +1573,16 @@ def approve_request(request_id: str) -> dict:
     approval_store.set_status(request_id, "approved", result=result)
     log(f"approval approved {request_id} type={request.get('type')}")
     if webhooks_view is not None:
-        event = {"quote": "quote.approved", "calendar": "appointment.created"}.get(
-            str(request.get("type") or "")
-        )
+        payload = request.get("payload") or {}
+        if str(request.get("type") or "") == "calendar":
+            cal_action = str(payload.get("action") or "create")
+            event = {
+                "create": "appointment.created",
+                "update": "appointment.updated",
+                "cancel": "appointment.cancelled",
+            }.get(cal_action)
+        else:
+            event = {"quote": "quote.approved"}.get(str(request.get("type") or ""))
         if event:
             try:
                 payload = request.get("payload") or {}
@@ -1599,7 +1620,7 @@ ThreadingHTTPServer.allow_reuse_address = True
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "DigitalSecretary/1.0"
+    server_version = "Gina/1.0"
 
     def log_message(self, fmt, *args):
         return
@@ -2237,6 +2258,28 @@ class Handler(BaseHTTPRequestHandler):
             if _throttled(f"{self.client_address[0]}:{path}", ACTION_SECONDS):
                 self._json({"ok": False, "error": "Attendi qualche secondo prima di ripetere."}, 429)
                 return
+        customer_match = re.match(r"^/api/quotes/([A-Za-z0-9-]{6,80})/customer$", path)
+        if customer_match:
+            if approval_store is None:
+                self._json({"ok": False, "error": "coda non disponibile"}, 503)
+                return
+            request = approval_store.get_request(customer_match.group(1))
+            if not request or request.get("type") != "quote":
+                self._json({"ok": False, "error": "preventivo non trovato"}, 404)
+                return
+            data = self._json_body()
+            status = str(data.get("status") or "").strip().lower()
+            payload = request.get("payload") or {}
+            try:
+                approval_store.set_customer_status(
+                    str(payload.get("number") or ""), status, source="dashboard"
+                )
+            except ValueError as exc:
+                self._json({"ok": False, "error": str(exc)[:200]}, 400)
+                return
+            self._audit("quote.customer." + status, str(payload.get("number") or "")[:80], True)
+            self._json({"ok": True, "data": quotes_data()})
+            return
         if path == "/api/knowledge/save":
             if knowledge_view is None:
                 self._discard_body()

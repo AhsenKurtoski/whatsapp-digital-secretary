@@ -1,5 +1,5 @@
 /**
- * Digital Secretary — Google Workspace bridge
+ * Gina — Google Workspace bridge
  *
  * Web app Apps Script che esegue SOLO due azioni operative, dopo la firma HMAC:
  *  - sendEmail
@@ -17,7 +17,7 @@ const MAX_ATTACHMENTS = 3;
 const MAX_ATTACHMENT_BYTES = 1200000;
 const MAX_ATTACHMENTS_TOTAL = 1500000;
 const OWNER_EMAIL = (typeof BRIDGE_OWNER_EMAIL !== 'undefined') ? String(BRIDGE_OWNER_EMAIL) : '';
-const BRIDGE_NAME = (typeof BRIDGE_BRAND !== 'undefined' && BRIDGE_BRAND) ? String(BRIDGE_BRAND) : 'Segreteria Digitale';
+const BRIDGE_NAME = (typeof BRIDGE_BRAND !== 'undefined' && BRIDGE_BRAND) ? String(BRIDGE_BRAND) : 'Gina';
 
 function bridgeSecret() {
   const fromProps = PropertiesService.getScriptProperties().getProperty('BRIDGE_SECRET');
@@ -106,6 +106,12 @@ function doPost(e) {
     }
     if (action === 'createEvent') {
       return jsonResponse({ ok: true, result: createEvent(payload) });
+    }
+    if (action === 'updateEvent') {
+      return jsonResponse({ ok: true, result: updateEvent(payload) });
+    }
+    if (action === 'cancelEvent') {
+      return jsonResponse({ ok: true, result: cancelEvent(payload) });
     }
     return jsonResponse({ ok: false, error: 'unknown_action' });
   } catch (err) {
@@ -200,6 +206,42 @@ function buildAttachments(raw) {
     out.push(Utilities.newBlob(bytes, mime, name));
   }
   return out;
+}
+
+function eventById(payload) {
+  const id = cleanText(payload.event_id, 1024);
+  if (!id) throw new Error('id evento mancante');
+  const event = CalendarApp.getDefaultCalendar().getEventById(id);
+  if (!event) throw new Error('evento non trovato');
+  return { event: event, id: id };
+}
+
+function updateEvent(payload) {
+  const found = eventById(payload);
+  const summary = cleanText(payload.summary, 250);
+  if (!summary) throw new Error('titolo mancante');
+  const start = new Date(String(payload.start || ''));
+  const end = new Date(String(payload.end || ''));
+  if (isNaN(start.getTime()) || isNaN(end.getTime()) || end.getTime() <= start.getTime()) {
+    throw new Error('orario non valido');
+  }
+  found.event.setTitle(summary);
+  found.event.setTime(start, end);
+  found.event.setLocation(cleanText(payload.location, 500));
+  found.event.setDescription(cleanText(payload.description, 20000));
+  return {
+    id: found.id,
+    summary: summary,
+    start: start.toISOString(),
+    end: end.toISOString(),
+    updated: true
+  };
+}
+
+function cancelEvent(payload) {
+  const found = eventById(payload);
+  found.event.deleteEvent();
+  return { id: found.id, deleted: true };
 }
 
 function createEvent(payload) {

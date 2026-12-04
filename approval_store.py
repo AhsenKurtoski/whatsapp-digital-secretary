@@ -177,6 +177,9 @@ def _quote_email_body(quote: dict) -> str:
         "",
         "Se ti torna tutto, rispondi a questa email o scrivimi su WhatsApp.",
         "",
+        f"Per accettare scrivi: ACCETTO {quote.get('number') or ''}",
+        f"Per rifiutare scrivi: RIFIUTO {quote.get('number') or ''}",
+        "",
         "A presto,",
         str(CFG.get("owner_name") or "Il titolare"),
     ]
@@ -184,6 +187,19 @@ def _quote_email_body(quote: dict) -> str:
 
 
 def validate_calendar(payload: dict) -> dict:
+    action = str(payload.get("action") or "create").strip().lower()
+    if action not in {"create", "update", "cancel"}:
+        raise ValueError("azione calendario non valida")
+    event_id = _clean(payload.get("event_id") or payload.get("eventId"), 1024)
+    if action in {"update", "cancel"} and not event_id:
+        raise ValueError("id evento mancante per modifica o annullamento")
+    if action == "cancel":
+        return {
+            "action": "cancel",
+            "event_id": event_id,
+            "summary": _clean(payload.get("summary") or payload.get("title"), 160),
+            "description": _clean(payload.get("description"), 4000, newlines=True),
+        }
     summary = _clean(payload.get("summary") or payload.get("title"), 160)
     if not summary:
         raise ValueError("titolo appuntamento mancante")
@@ -200,6 +216,8 @@ def validate_calendar(payload: dict) -> dict:
     location = _clean(payload.get("location"), 240)
     description = _clean(payload.get("description"), 4000, newlines=True)
     return {
+        "action": action,
+        "event_id": event_id,
         "summary": summary,
         "start": start.isoformat(),
         "end": end.isoformat(),
@@ -386,6 +404,14 @@ def list_requests(limit: int = 100) -> dict:
             "quotes_pending": sum(
                 1 for row in rows if row.get("type") == "quote" and row.get("status") == "pending"
             ),
+            "quotes_accepted": sum(
+                1 for row in rows if row.get("type") == "quote"
+                and row.get("customer_status") == "accepted"
+            ),
+            "quotes_declined": sum(
+                1 for row in rows if row.get("type") == "quote"
+                and row.get("customer_status") == "declined"
+            ),
         },
         "limits": {"max_pending": MAX_PENDING},
     }
@@ -423,6 +449,69 @@ def set_status(request_id: str, status: str, result: str = "", error: str = "") 
             raise ValueError("richiesta non trovata")
         _write_unlocked(rows)
         return target
+
+
+def _phone_digits(value: str) -> str:
+    return re.sub(r"\D", "", str(value or ""))
+
+
+def set_customer_status(quote_number: str, status: str, phone: str = "",
+                        source: str = "manual") -> dict:
+    """Registra l'accettazione o il rifiuto del cliente su un preventivo inviato.
+
+    Il numero del preventivo e il telefono vengono confrontati con la richiesta:
+    un messaggio di un altro numero non può cambiare lo stato. Non riscrive lo
+    stato interno della coda (pending/approved/rejected), che resta del titolare.
+    """
+    if status not in {"accepted", "declined"}:
+        raise ValueError("stato cliente non valido")
+    target = str(quote_number or "").strip().upper()
+    if not target:
+        raise ValueError("numero preventivo mancante")
+    with _locked():
+        rows = _read_unlocked()
+        found = None
+        for row in reversed(rows):
+            payload = row.get("payload") or {}
+            if row.get("type") == "quote" and str(payload.get("number") or "").upper() == target:
+                found = row
+                break
+        if found is None:
+            raise ValueError("preventivo non trovato")
+        if found.get("status") != "approved":
+            raise ValueError("il preventivo non è ancora stato inviato")
+        expected = _phone_digits(found.get("client_phone") or "")
+        actual = _phone_digits(phone)
+        if actual and expected and actual != expected:
+            raise ValueError("il numero non corrisponde al cliente del preventivo")
+        found["customer_status"] = status
+        found["customer_responded_at"] = now_iso()
+        found["customer_source"] = _clean(source, 40)
+        if actual:
+            found["customer_phone"] = _clean(phone, 40)
+        found["updated_at"] = now_iso()
+        _write_unlocked(rows)
+        return found
+
+
+def record_customer_reply(phone: str, text: str) -> dict | None:
+    """Riconosce `ACCETTO PREV-...` / `RIFIUTO PREV-...` da un messaggio cliente.
+
+    Il comando è esplicito e contiene il numero: una frase generica non cambia
+    lo stato. Il telefono deve combaciare con quello del preventivo.
+    """
+    match = re.search(r"\b(ACCETTO|RIFIUTO)\s+([A-Za-z0-9][A-Za-z0-9._-]{2,60})", str(text or ""), re.I)
+    if not match:
+        return None
+    before = str(text or "")[:match.start()].rstrip().lower()
+    negative = bool(re.search(r"\bnon\s*$", before))
+    status = "accepted" if match.group(1).upper() == "ACCETTO" and not negative else "declined"
+    number = match.group(2).upper()
+    try:
+        row = set_customer_status(number, status, phone=phone, source="whatsapp")
+    except ValueError as exc:
+        return {"ok": False, "number": number, "status": status, "error": str(exc)}
+    return {"ok": True, "number": number, "status": status, "request_id": row.get("id")}
 
 
 def pending_count() -> int:

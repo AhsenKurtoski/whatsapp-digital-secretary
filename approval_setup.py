@@ -20,7 +20,8 @@ OWNER = str(CFG.get("owner_number") or "").strip()
 OWNER_NAME = str(CFG.get("owner_name") or "il titolare").strip()
 TOOL_BASE_NAMES = [
     "client_brief", "remember_fact", "list_quotes", "request_email",
-    "request_calendar", "request_quote", "request_quote_resend",
+    "request_calendar", "request_calendar_update", "request_calendar_cancel",
+    "request_quote", "request_quote_resend",
 ]
 # OpenClaw espone i tool MCP con namespace diversi a seconda della versione.
 # L'allowlist deve coprirli entrambi, altrimenti il bot non vede request_quote

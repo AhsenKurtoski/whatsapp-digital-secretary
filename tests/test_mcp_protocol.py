@@ -85,8 +85,8 @@ class McpProtocolTests(unittest.TestCase):
             {tool["name"] for tool in tools},
             {
                 "client_brief", "read_web_page", "remember_fact", "list_quotes",
-                "request_email", "request_calendar", "request_quote",
-                "request_quote_resend",
+                "request_email", "request_calendar", "request_calendar_update",
+                "request_calendar_cancel", "request_quote", "request_quote_resend",
             },
         )
         brief = next(tool for tool in tools if tool["name"] == "client_brief")
