@@ -157,6 +157,8 @@ class _Site(BaseHTTPRequestHandler):
     token = "test-token"
     missing_tag = False
     broken_sitemap = False
+    robots_missing = False
+    outside_url = ""
     base = ""
 
     def log_message(self, *args):
@@ -176,13 +178,18 @@ class _Site(BaseHTTPRequestHandler):
                 "<body>Gina</body></html>"
             )
         elif path == "/robots.txt":
-            body = f"User-agent: *\nAllow: /\nSitemap: {type(self).base}/sitemap.xml\n"
+            if type(self).robots_missing:
+                status, body = 404, "non trovato"
+            else:
+                body = f"User-agent: *\nAllow: /\nSitemap: {type(self).base}/sitemap.xml\n"
         elif path == "/llms.txt":
             body = "# Gina\n\n> prova\n"
         elif path == "/.well-known/security.txt":
             body = "Contact: mailto:test@example.com\n"
         elif path == "/sitemap.xml":
             locs = [f"{type(self).base}/", f"{type(self).base}/privacy.html"]
+            if type(self).outside_url:
+                locs.append(type(self).outside_url)
             body = (
                 '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                 + "".join(f"<url><loc>{loc}</loc></url>" for loc in locs)

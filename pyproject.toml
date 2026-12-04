@@ -38,7 +38,7 @@ source = [
   "approval_store", "gateway_policy", "quote_pdf", "config", "remote_access",
   "site_build", "seo_audit", "outbound_safety", "outbound_queue", "prompt_firewall",
   "pdf_scan", "upgrade", "media", "channels", "fallback", "browser",
-  "phone_check", "knowledge",
+  "phone_check", "knowledge", "production_check",
 ]
 omit = ["*/tests/*"]
 

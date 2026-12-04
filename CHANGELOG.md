@@ -93,7 +93,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
   Search Console meta tag, canonical, security headers, robots, every sitemap URL,
   `llms.txt`, `security.txt` and a Googlebot request — with `--json` and a local
   `--self-test` (healthy site, missing tag and broken sitemap). Run it after every
-  deploy; `scripts/verify.sh` runs the self-test.
+  deploy; `scripts/verify.sh` runs the self-test. Tests cover missing config, missing
+  `robots.txt`, a sitemap URL outside the domain (never fetched) and exit code 0/1;
+  coverage measures the file (100%).
 
 ### Fixed
 
