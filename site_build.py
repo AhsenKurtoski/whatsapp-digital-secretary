@@ -29,7 +29,7 @@ CSP = (
     "default-src 'self'; "
     "script-src 'self' https://www.googletagmanager.com https://static.cloudflareinsights.com; "
     "connect-src 'self' https://www.google-analytics.com https://region1.google-analytics.com "
-    "https://cloudflareinsights.com; "
+    "https://www.googletagmanager.com https://cloudflareinsights.com; "
     "img-src 'self' data: https://www.google-analytics.com; "
     "style-src 'self'; font-src 'self'; object-src 'none'; media-src 'none'; "
     "frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'self'; "
@@ -57,6 +57,7 @@ TEXT_SUFFIXES = {".html", ".css", ".js", ".json", ".txt", ".xml", ".webmanifest"
 URL_RE = re.compile(r"^https://[A-Za-z0-9.-]+(?::\d{1,5})?(?:/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)?$")
 TOKEN_RE = re.compile(r"^[A-Za-z0-9._~-]{6,160}$")
 GA_RE = re.compile(r"^G-[A-Z0-9]{4,20}$")
+GTM_RE = re.compile(r"^GTM-[A-Z0-9]{4,10}$")
 CONTROL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -140,8 +141,16 @@ def _analytics_js(config: dict) -> tuple[str, dict]:
     ga = str(analytics.get("ga4_measurement_id") or "").strip()
     if ga and not GA_RE.match(ga):
         _fail("analytics.ga4_measurement_id non valido: deve essere G-XXXXXXXXXX")
+    gtm = str(analytics.get("gtm_container_id") or "").strip()
+    if gtm and not GTM_RE.match(gtm):
+        _fail("analytics.gtm_container_id non valido: deve essere GTM-XXXXXXXX")
     cf = _token(analytics.get("cloudflare_token", ""), "analytics.cloudflare_token")
-    payload = {"ga4": ga, "cloudflare": cf, "privacyUrl": "/privacy.html"}
+    payload = {
+        "ga4": ga,
+        "gtm": gtm,
+        "cloudflare": cf,
+        "privacyUrl": "/privacy.html",
+    }
     return "window.GINA_ANALYTICS = " + json.dumps(payload, ensure_ascii=False) + ";\n", payload
 
 
@@ -410,7 +419,7 @@ def main() -> int:
     print(
         f"SITO OK: {result['pages']} pagine in {result['out']} · "
         f"base {result['base_url']} · analytics "
-        f"{'GA4' if result['analytics'].get('ga4') else 'nessuna'}"
+        f"{' + '.join(n for n, k in (('GA4', 'ga4'), ('GTM', 'gtm')) if result['analytics'].get(k)) or 'nessuna'}"
     )
     return 0
 

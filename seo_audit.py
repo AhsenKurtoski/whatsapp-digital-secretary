@@ -273,8 +273,12 @@ def audit(directory: Path) -> dict:
         ga = match.group(1) if match else ""
         if ga and not GA_RE.match(ga):
             report.error(f"analytics.config.js: GA4 non valido ({ga})")
-        if not ga:
-            report.warn("GA4 non configurato: nessun dato analytics finché non imposti ga4_measurement_id")
+        gtm_match = re.search(r'"gtm"\s*:\s*"([^"]*)"', text)
+        gtm = gtm_match.group(1) if gtm_match else ""
+        if gtm and not re.match(r"^GTM-[A-Z0-9]{4,10}$", gtm):
+            report.error(f"analytics.config.js: GTM non valido ({gtm})")
+        if not ga and not gtm:
+            report.warn("GA4/GTM non configurati: nessun dato analytics finché non imposti un ID")
 
     if "Nottra" not in (directory / "index.html").read_text(encoding="utf-8"):
         report.warn("index.html: il nome dell'autore non compare nella pagina")

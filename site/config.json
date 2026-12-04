@@ -8,7 +8,8 @@
   "locale": "it_IT",
   "language": "it",
   "analytics": {
-    "ga4_measurement_id": "",
+    "ga4_measurement_id": "G-EG0Q66P4B1",
+    "gtm_container_id": "GTM-K4S7729D",
     "cloudflare_token": ""
   },
   "verification": {

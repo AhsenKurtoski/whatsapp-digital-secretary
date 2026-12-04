@@ -7,8 +7,9 @@
 
   var config = window.GINA_ANALYTICS || {};
   var ga = String(config.ga4 || "").trim();
+  var gtm = String(config.gtm || "").trim();
   var cf = String(config.cloudflare || "").trim();
-  var enabled = Boolean(ga || cf);
+  var enabled = Boolean(ga || gtm || cf);
   var loaded = false;
 
   window.dataLayer = window.dataLayer || [];
@@ -28,6 +29,16 @@
   function load() {
     if (!enabled || loaded) return;
     loaded = true;
+    if (gtm) {
+      /* Google Tag Manager: stesso consenso, il contenitore parte solo qui.
+         L'iframe alternativo del codice standard resta fuori: caricherebbe GTM
+         anche senza consenso. */
+      window.dataLayer.push({ "gtm.start": new Date().getTime(), event: "gtm.js" });
+      var manager = document.createElement("script");
+      manager.async = true;
+      manager.src = "https://www.googletagmanager.com/gtm.js?id=" + encodeURIComponent(gtm);
+      document.head.appendChild(manager);
+    }
     if (ga) {
       gtag("js", new Date());
       gtag("config", ga, {
