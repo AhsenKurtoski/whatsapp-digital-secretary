@@ -516,8 +516,19 @@ def record_inbound(phone: str, text: str, name: str = "", base: Path | None = No
         name=name or None,
         base=base,
     )
-    return {"intent": result.get("intent"), "score": result.get("score"),
-            "language": result.get("language"), "suspicious": bool(result.get("suspicious"))}
+    quote_reply = None
+    try:
+        import approval_store
+
+        quote_reply = approval_store.record_customer_reply(phone, text)
+    except Exception:
+        # Un errore nel preventivo non deve perdere il messaggio del cliente.
+        quote_reply = None
+    reply = {"intent": result.get("intent"), "score": result.get("score"),
+             "language": result.get("language"), "suspicious": bool(result.get("suspicious"))}
+    if quote_reply:
+        reply["quote"] = quote_reply
+    return reply
 
 
 def record_outbound(phone: str, text: str, question: str = "", base: Path | None = None) -> dict:

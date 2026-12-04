@@ -510,8 +510,8 @@ def render_quote_pdf(quote: dict) -> bytes:
         "Title": f"Preventivo {number}".strip(),
         "Author": brand,
         "Subject": "Preventivo commerciale",
-        "Creator": "Digital Secretary",
-        "Producer": "Digital Secretary PDF",
+        "Creator": "Gina",
+        "Producer": "Gina PDF",
         "Keywords": ", ".join(part for part in (brand, "preventivo", number) if part),
     })
 

@@ -119,6 +119,7 @@ completo.
 | `approvals.jsonl` | email, appuntamenti e preventivi in coda | sì | sì (`created_at`) |
 | `quotes/*.pdf` | PDF dei preventivi | sì (quelli collegati) | seguono la richiesta |
 | `outbound_queue.json` | invii falliti in attesa di retry | sì (`target`) | sì (`created_ts`) |
+| `webhooks_queue.json` | eventi webhook falliti in attesa di retry | sì (nel corpo `data`) | sì (24 ore, poi scartati) |
 | SQLite OpenClaw (`~/.openclaw/agents/…`) | conversazioni WhatsApp complete | **no**: strumenti OpenClaw | policy del gateway |
 | `user_audit.jsonl` | chi ha fatto cosa nella dashboard | no (rendicontazione) | rotazione a 1 MB |
 | backup cifrati | copie cifrate dello stato | no | rotazione a 7 copie |

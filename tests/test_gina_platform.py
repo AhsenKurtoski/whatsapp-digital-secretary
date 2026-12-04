@@ -507,11 +507,19 @@ class GdprTests(TempBase):
             {"id": "q1", "target": phone, "text": "risposta in attesa", "created_ts": 1},
             {"id": "q2", "target": other, "text": "altro", "created_ts": 1},
         ]}), encoding="utf-8")
+        (self.base / "webhooks_queue.json").write_text(json.dumps({"items": [
+            {"delivery_id": "evt-1", "event": "lead.created",
+             "body": json.dumps({"event": "lead.created", "data": {"phone": phone}})},
+            {"delivery_id": "evt-2", "event": "lead.created",
+             "body": json.dumps({"event": "lead.created", "data": {"phone": other}})},
+        ]}), encoding="utf-8")
         memory.record(phone, "user", "ciao", base=self.base)
 
         result = gdpr.delete_contact(phone, self.base)
         self.assertEqual(result["deleted"]["alerts"], 1, result)
         self.assertEqual(result["deleted"]["queue"], 1, result)
+        self.assertEqual(result["deleted"]["webhook_queue"], 1, result)
+        self.assertEqual([item["delivery_id"] for item in gdpr._webhook_queue(self.base)], ["evt-2"])
         remaining_alerts = gdpr._rows(self.base / "alerts.jsonl")
         self.assertEqual([row["phone"] for row in remaining_alerts], [other])
         queued = gdpr._queue(self.base)
@@ -640,6 +648,53 @@ class WebhookEdgeTests(TempBase):
         finally:
             server.shutdown()
             server.server_close()
+
+    def test_failed_delivery_is_queued_and_retried_with_the_same_id(self):
+        deliveries = []
+        state = {"fail": True}
+
+        class Flaky(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                return
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                deliveries.append((body, self.headers.get("X-Gina-Delivery")))
+                status = 500 if state["fail"] else 200
+                self.send_response(status)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Flaky)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            webhooks.add_endpoint(
+                f"http://127.0.0.1:{server.server_port}/h", ["lead.created"],
+                secret="s", base=self.base,
+            )
+            result = webhooks.emit("lead.created", {"score": 80}, base=self.base)
+            self.assertFalse(result["ok"])
+            self.assertEqual(result["queued"], 1)
+            delivery_id = result["delivery_id"]
+            state["fail"] = False
+            flushed = webhooks.flush(base=self.base, now=time.time() + 61)
+            self.assertEqual(flushed["sent"], 1)
+            self.assertEqual(flushed["pending"], 0)
+            self.assertEqual(deliveries[-1][1], delivery_id)
+            self.assertIn(delivery_id, deliveries[-1][0].decode("utf-8"))
+        finally:
+            server.shutdown()
+            server.server_close()
+
+    def test_queue_drops_after_max_attempts(self):
+        webhooks.add_endpoint(
+            "http://127.0.0.1:9/h", ["lead.created"], secret="s", base=self.base
+        )
+        webhooks.emit("lead.created", {}, base=self.base)
+        self.assertEqual(webhooks.queue_status(self.base)["pending"], 1)
+        dropped = webhooks.flush(base=self.base, now=time.time() + 61, max_attempts=0)
+        self.assertEqual(dropped["dropped"], 1)
+        self.assertEqual(dropped["pending"], 0)
 
     def test_duplicate_and_unknown_event(self):
         url = "http://127.0.0.1:9/hook"

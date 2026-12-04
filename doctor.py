@@ -357,7 +357,7 @@ def _gateway_tools_check(probe: dict) -> dict:
 
 
 def _http(url: str, token: str = "", timeout: float = 4.0) -> tuple[int, bytes]:
-    headers = {"User-Agent": "DigitalSecretaryDoctor/1.0"}
+    headers = {"User-Agent": "GinaDoctor/1.0"}
     if token:
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request(url, headers=headers)

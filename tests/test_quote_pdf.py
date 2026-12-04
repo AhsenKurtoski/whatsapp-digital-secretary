@@ -90,7 +90,7 @@ class QuotePdfTests(unittest.TestCase):
         self.assertIn(b"/Info", data)
         self.assertIn(b"/Title (Preventivo PREV-2026-001)", data)
         self.assertIn(b"/Author (Attivit\xe0 Demo)", data)
-        self.assertIn(b"/Creator (Digital Secretary)", data)
+        self.assertIn(b"/Creator (Gina)", data)
 
     def test_long_client_text_wraps_inside_the_pdf(self):
         quote = quote_pdf.normalize_quote({

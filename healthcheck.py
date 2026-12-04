@@ -158,7 +158,7 @@ def _parse_dt(value):
 def _http_json(url: str, timeout: int = 8) -> dict:
     req = urllib.request.Request(
         url,
-        headers={"Accept": "application/json", "User-Agent": "DigitalSecretaryHealth/1.0"},
+        headers={"Accept": "application/json", "User-Agent": "GinaHealth/1.0"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as response:
         raw = response.read(256_000)
@@ -168,7 +168,7 @@ def _http_json(url: str, timeout: int = 8) -> dict:
 
 def _http_status(url: str, timeout: int = 6) -> int:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "DigitalSecretaryHealth/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "GinaHealth/1.0"})
         with urllib.request.urlopen(req, timeout=timeout) as response:
             return int(response.status)
     except urllib.error.HTTPError as exc:

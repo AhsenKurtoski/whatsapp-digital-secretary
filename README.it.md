@@ -1,6 +1,6 @@
-# Segreteria Digitale per WhatsApp
+# Gina — Segreteria digitale per WhatsApp
 
-> **Repository ufficiale** della Segreteria Digitale self-hosted. È un progetto
+> **Repository ufficiale** di Gina, la segreteria digitale self-hosted. È un progetto
 > indipendente: non è un prodotto WhatsApp/Meta e non è affiliato a WhatsApp o Meta.
 
 [![CI](https://github.com/AhsenKurtoski/whatsapp-digital-secretary/actions/workflows/ci.yml/badge.svg)](https://github.com/AhsenKurtoski/whatsapp-digital-secretary/actions/workflows/ci.yml)
@@ -108,7 +108,8 @@ documenti veri. Ogni azione che esce dall'azienda passa da un'approvazione espli
   con i totali ricalcolati dal sistema e il solito passaggio di approvazione. Con
   *Duplica* aggiorni un preventivo in un clic quando il cliente chiede una variante.
 - **Ciclo di vita del preventivo** — scadenza con badge “scaduto”, ricerca, anteprima
-  email per ogni preventivo, reinvio tramite duplicazione ed export CSV per Excel o
+  email per ogni preventivo, accettazione/rifiuto dal numero del cliente con
+  `ACCETTO`/`RIFIUTO` e numero, reinvio tramite duplicazione ed export CSV per Excel o
   commercialista.
 - **Preventivi PDF** — genera un preventivo A4 con l'identità dell'attività (voci,
   quantità, prezzo, sconto, IVA e totale ricalcolati dal sistema), lo tiene scaricabile

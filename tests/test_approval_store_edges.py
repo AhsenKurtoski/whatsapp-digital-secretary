@@ -90,6 +90,28 @@ class ApprovalStoreEdgeTests(unittest.TestCase):
             approval_store.validate_calendar({"summary": "X", "start": "2030-05-01T10:00:00+02:00",
                                               "end": "2030-05-20T11:00:00+02:00"})
 
+    def test_calendar_update_and_cancel_require_an_event_and_action(self):
+        update = approval_store.validate_calendar({
+            "action": "update",
+            "event_id": "evt-123",
+            "summary": "Call aggiornata",
+            "start": "2030-05-01T10:00:00+02:00",
+            "end": "2030-05-01T11:00:00+02:00",
+        })
+        self.assertEqual(update["action"], "update")
+        self.assertEqual(update["event_id"], "evt-123")
+        cancel = approval_store.validate_calendar({
+            "action": "cancel", "event_id": "evt-123", "description": "Cliente assente",
+        })
+        self.assertEqual(cancel["action"], "cancel")
+        self.assertNotIn("start", cancel)
+        with self.assertRaises(ValueError):
+            approval_store.validate_calendar({"action": "update", "summary": "X"})
+        with self.assertRaises(ValueError):
+            approval_store.validate_calendar({"action": "cancel"})
+        with self.assertRaises(ValueError):
+            approval_store.validate_calendar({"action": "sposta", "summary": "X"})
+
     def test_listing_limits_and_pending_count(self):
         listing = approval_store.list_requests(1)
         self.assertLessEqual(len(listing["pending"]), 1)

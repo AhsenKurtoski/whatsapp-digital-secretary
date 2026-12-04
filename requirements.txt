@@ -1,4 +1,4 @@
-# Gina — WhatsApp Digital Secretary
+# Gina — WhatsApp digital secretary
 #
 # Dipendenze runtime. Il resto del progetto usa solo la standard library.
 #   python3 -m pip install -r requirements.txt
