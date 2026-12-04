@@ -27,6 +27,7 @@ import memory
 
 SOURCE_FILES = ("leads.jsonl", "lead_audit.jsonl", "approvals.jsonl", "alerts.jsonl")
 OUTBOUND_QUEUE = "outbound_queue.json"
+WEBHOOK_QUEUE = "webhooks_queue.json"
 RETENTION_DAYS = 180
 
 
@@ -75,6 +76,23 @@ def _queue(folder: Path) -> list[dict]:
     return [item for item in (items or []) if isinstance(item, dict)]
 
 
+def _webhook_queue(folder: Path) -> list[dict]:
+    try:
+        data = json.loads((folder / WEBHOOK_QUEUE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    items = data.get("items") if isinstance(data, dict) else None
+    return [item for item in (items or []) if isinstance(item, dict)]
+
+
+def _write_webhook_queue(folder: Path, items: list[dict]) -> None:
+    path = folder / WEBHOOK_QUEUE
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(json.dumps({"items": items}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, path)
+
+
 def _write_queue(folder: Path, items: list[dict]) -> None:
     path = folder / OUTBOUND_QUEUE
     tmp = path.with_name(path.name + ".tmp")
@@ -93,7 +111,19 @@ def _matches(row: dict, phone: str, keys=("phone", "client_phone", "sender", "fr
     payload = row.get("payload")
     if not isinstance(payload, dict):
         payload = {}
-    return _digits(payload.get("client_phone") or "") == target
+    if _digits(payload.get("client_phone") or "") == target:
+        return True
+    # La coda webhook conserva il corpo JSON: il numero può stare dentro data.
+    body = row.get("body")
+    if isinstance(body, str) and body:
+        try:
+            nested = json.loads(body)
+        except ValueError:
+            nested = {}
+        data = nested.get("data") if isinstance(nested, dict) else None
+        if isinstance(data, dict):
+            return any(_digits(data.get(key) or "") == target for key in keys)
+    return False
 
 
 def inventory(base: Path | None = None) -> dict:
@@ -106,8 +136,10 @@ def inventory(base: Path | None = None) -> dict:
         "memory_profiles": len(profiles),
         "quote_pdfs": len(list(quotes.glob("*.pdf"))) if quotes.exists() else 0,
         "outbound_queue": len(_queue(folder)),
+        "webhook_queue": len(_webhook_queue(folder)),
         "files": {
-            name: (folder / name).exists() for name in (*SOURCE_FILES, OUTBOUND_QUEUE)
+            name: (folder / name).exists()
+            for name in (*SOURCE_FILES, OUTBOUND_QUEUE, WEBHOOK_QUEUE)
         },
         "rows": {name: len(_rows(folder / name)) for name in SOURCE_FILES},
         "where": {
@@ -145,7 +177,7 @@ def delete_contact(phone: str, base: Path | None = None) -> dict:
     """
     folder = _base(base)
     counts = {"memory": 0, "leads": 0, "audit": 0, "alerts": 0, "queue": 0,
-              "approvals": 0, "pdf": 0}
+              "webhook_queue": 0, "approvals": 0, "pdf": 0}
 
     if memory.forget(phone, folder):
         counts["memory"] = 1
@@ -164,6 +196,12 @@ def delete_contact(phone: str, base: Path | None = None) -> dict:
     if len(kept_items) != len(items):
         counts["queue"] = len(items) - len(kept_items)
         _write_queue(folder, kept_items)
+
+    hooks = _webhook_queue(folder)
+    kept_hooks = [item for item in hooks if not _matches(item, phone)]
+    if len(kept_hooks) != len(hooks):
+        counts["webhook_queue"] = len(hooks) - len(kept_hooks)
+        _write_webhook_queue(folder, kept_hooks)
 
     path = folder / "approvals.jsonl"
     rows = _rows(path)

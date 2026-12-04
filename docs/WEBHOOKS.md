@@ -1,11 +1,12 @@
 # Webhook: firma, timestamp e anti-replay
 
 Gli eventi escono dalla macchina solo verso endpoint che hai configurato tu
-(`python3 webhooks.py --add ...`). Ogni consegna porta tre intestazioni:
+(`python3 webhooks.py --add ...`). Ogni consegna porta quattro intestazioni:
 
 | Header | Esempio | Significato |
 |---|---|---|
 | `X-Gina-Event` | `lead.created` | Nome dell'evento |
+| `X-Gina-Delivery` | `evt-1a2b3c…` | Id stabile dell'evento, uguale nei retry |
 | `X-Gina-Timestamp` | `1764500000` | Secondi Unix della firma |
 | `X-Gina-Signature` | `sha256=…` | HMAC-SHA256 di `<timestamp>.<corpo esatto>` |
 
@@ -61,10 +62,24 @@ function verifyGinaWebhook(body, headers, secret, toleranceSeconds = 300) {
 1. Verifica sulla **stringa esatta** del corpo: non riserializzare il JSON.
 2. Rifiuta `invalid`, `missing` e `stale`. Un `stale` è un replay o un retry
    troppo lento: rispondere 200 lo farebbe sembrare consegnato.
-3. Salva gli `id` degli eventi già processati se l'endpoint non è idempotente.
-4. Rispondi entro 5 secondi: la consegna ha timeout breve e un solo retry.
+3. Usa `X-Gina-Delivery` (o `id` nel corpo) come chiave idempotente: i retry
+   rimandano lo stesso id, quindi un evento già processato va scartato con 200.
+4. Rispondi entro 5 secondi: la consegna ha timeout breve. Se fallisce, Gina
+   mette l'evento in `webhooks_queue.json` e lo ritenta con backoff; dopo 24 ore
+   o 6 tentativi lo scarta e lo registra.
 5. Ruota il secret con `webhooks.py --remove` + `--add` (il secret nuovo viene
    stampato una sola volta).
+
+## Coda e diagnosi
+
+```bash
+python3 webhooks.py --queue    # eventi in attesa, tentativi e più vecchio
+python3 webhooks.py --flush    # forza un tentativo adesso
+python3 webhooks.py --deliveries
+```
+
+Il watchdog ritenta la coda ogni cinque minuti. La coda contiene il corpo
+dell'evento e il secret dell'endpoint: file `0600`, come il resto dello stato.
 
 ## Cosa non fa
 

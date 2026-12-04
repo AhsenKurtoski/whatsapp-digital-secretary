@@ -9,6 +9,10 @@ const vm = require("vm");
 const SECRET = "test-" + "x".repeat(48);
 const sent = [];
 const events = [];
+const eventState = {
+  id: "evt-test-1", summary: "Call", start: null, end: null,
+  location: "", description: "", deleted: false,
+};
 
 const context = {
   console,
@@ -52,11 +56,22 @@ const context = {
     getDefaultCalendar: () => ({
       createEvent: (summary, start, end, options) => {
         events.push({ summary, start, end, options });
+        eventState.summary = summary;
+        eventState.start = start;
+        eventState.end = end;
         return {
           getId: () => "evt-test-1",
           getHtmlLink: () => "https://calendar.google.com/event?eid=test",
         };
       },
+      getEventById: (id) => id === eventState.id && !eventState.deleted ? {
+        getId: () => eventState.id,
+        setTitle: (value) => { eventState.summary = value; },
+        setTime: (start, end) => { eventState.start = start; eventState.end = end; },
+        setLocation: (value) => { eventState.location = value; },
+        setDescription: (value) => { eventState.description = value; },
+        deleteEvent: () => { eventState.deleted = true; },
+      } : null,
     }),
   },
 };
@@ -143,6 +158,29 @@ const event = post(envelope({
 }));
 if (!event.ok || event.result.id !== "evt-test-1") throw new Error("createEvent failed");
 if (events[0].options.guests !== "cliente@example.com") throw new Error("guest missing");
+
+const updated = post(envelope({
+  ts: Math.floor(Date.now() / 1000),
+  action: "updateEvent",
+  payload: {
+    event_id: "evt-test-1",
+    summary: "Call aggiornata",
+    start: "2026-10-28T11:00:00+01:00",
+    end: "2026-10-28T11:30:00+01:00",
+    location: "Meet",
+  },
+}));
+if (!updated.ok || !updated.result.updated) throw new Error("updateEvent failed");
+if (eventState.summary !== "Call aggiornata") throw new Error("event title not updated");
+
+const cancelled = post(envelope({
+  ts: Math.floor(Date.now() / 1000),
+  action: "cancelEvent",
+  payload: { event_id: "evt-test-1" },
+}));
+if (!cancelled.ok || !cancelled.result.deleted || !eventState.deleted) {
+  throw new Error("cancelEvent failed");
+}
 
 const bad = post(envelope({
   ts: Math.floor(Date.now() / 1000),

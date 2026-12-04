@@ -1,7 +1,7 @@
 {
-  "name": "Gina — WhatsApp Digital Secretary",
+  "name": "Gina",
   "short_name": "Gina",
-  "description": "Segreteria digitale WhatsApp self-hosted di Nottra.",
+  "description": "Gina — segretaria digitale WhatsApp self-hosted di Nottra.",
   "lang": "it",
   "start_url": "/",
   "scope": "/",

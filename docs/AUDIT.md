@@ -15,8 +15,9 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 
 | Funzionalità | Stato | Dove | Cosa manca davvero |
 |---|---|---|---|
-| Prenotazioni avanzate | **Parziale** | `approval_store.validate_calendar`, `dashboard._execute_calendar`, `bridge_client.create_event` | Solo **creazione** con approvazione. Modifica e annullamento di un evento dalla dashboard non esistono |
+| Prenotazioni avanzate | **Sì** | `approval_store.validate_calendar`, `dashboard._execute_calendar`, `bridge_client.create_event/update_event/cancel_event`, tool `request_calendar_update`/`request_calendar_cancel` | Creazione, modifica e annullamento passano dalla stessa coda di approvazione. Modifica e annullamento richiedono il bridge Google configurato (gog resta per la sola creazione) |
 | Handoff intelligente | **Sì** | `memory.set_handoff`, `conversations.set_handoff`, pulsante **Prendi il controllo**, endpoint `POST /api/conversations/send` | La ripresa automatica del bot dopo chiusura non è configurabile |
+| Ciclo del preventivo | **Sì** | `approval_store.record_customer_reply`, `set_customer_status`, dashboard Preventivi, email con `ACCETTO/RIFIUTO <numero>` | Accettazione e rifiuto solo dal telefono registrato e con il numero esplicito; lo stato cliente è separato dall'approvazione del titolare | — |
 | Listino e FAQ modificabili | **Sì** (dashboard) | `knowledge.py` (`inspect`/`upsert`/`remove`/`restore_backup`), `/api/knowledge`, scheda **Conoscenza** | Fonte obbligatoria lato server, filtro anti-istruzioni, voci senza id o rotte mostrate con avviso e corrette in place, ripristino da `.bak`, scrittura atomica 0600, solo admin e con audit. Il bot cita `Fonte: …`; senza voce non risponde e non inventa |
 | Orari di lavoro | **Sì** | `live.closed_notice`/`is_closed`, campo `opening_hours` in config, `faq_answer` | Con orari strutturati configurati: risposta deterministica "siamo chiusi, riapriamo …" (con festivi via `closed_dates`) e FAQ orari che non dice "siamo aperti" a negozio chiuso. Senza config o con valori non validi la funzione si disattiva, non inventa |
 | Follow-up automatici | **Sì** | `reminders.py`, timer `openclaw-secretary-reminders`, `stats.unanswered_leads`, `docs/ALWAYS_ON.md` | Promemoria anche per le richieste senza risposta dopo `reminder_lead_min_age_hours`; richiede il timer installato (di default c'è) |
@@ -52,7 +53,7 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 | Vocali e trascrizione | **Sì** (motori da provare) | `media.py`: whisper.cpp locale, Groq, Google AI Studio; testo passato al firewall come `attachment`. La voce è stata aggiornata il 3/12: la riga precedente era ferma a prima della v1.5 |
 | Immagini e documenti ricevuti | **Parziale** | OCR di foto e di PDF scansionati (prime tre pagine), firewall su tutto; nessuna archiviazione (vedi "Gestione allegati") |
 | Messaggi non consegnati | **Parziale** | `send_message` riporta l'errore di OpenClaw e non scrive in memoria; non c'è coda di retry |
-| Webhook: retry e duplicati | **Parziale** | Firma HMAC, log consegne, stato per endpoint (`webhooks.deliveries`); nessun retry automatico né deduplica |
+| Webhook: retry e duplicati | **Sì** | Firma HMAC, `X-Gina-Delivery` stabile nei retry, coda persistente `webhooks_queue.json`, flush dal watchdog, log consegne; test `test_failed_delivery_is_queued_and_retried_with_the_same_id` | Chi riceve deve usare `X-Gina-Delivery` come chiave idempotente: Gina rimanda lo stesso id, non può impedire a un consumer di processarlo due volte |
 | Limiti di invio e rate limit | **Sì** | `quotas.py` (limiti giornalieri per provider), `rate_limit` dashboard (login, azioni, invio), backoff |
 | Gmail con invio reale | **Da provare** | Test con bridge simulato verdi; la consegna reale richiede account e bridge autorizzato |
 | Calendar: crea/modifica/elimina | **Parziale / da provare** | Solo creazione con approvazione; modifica ed eliminazione non implementate |
@@ -92,21 +93,22 @@ un pezzo dichiarato · **No** = assente · **Da provare** = serve la macchina/ac
 
 ## 6. Prossimi passi, in ordine di rischio
 
-Fatto dopo l'audit del 22/11 (non è più in questa lista): firma dei webhook con timestamp
-e finestra anti-replay (`webhooks.py`); OCR dei PDF scansionati; risposta fuori orario;
-KPI delle richieste senza risposta; test di ingresso offline in CI.
+Fatto dopo l'audit del 22/11 (non è più in questa lista): firma dei webhook con
+timestamp e finestra anti-replay; OCR dei PDF scansionati; risposta fuori orario;
+KPI delle richieste senza risposta; test di ingresso offline; corpus firewall
+esteso; coda outbound; controllo di produzione; coda webhook e deduplica;
+modifica/annullamento appuntamenti; accettazione/rifiuto preventivo; suite di
+conversazioni dorate.
 
-1. **Test di prompt injection** con un corpus più largo (10–15 attacchi: base64, unicode,
-   annotazioni PDF, istruzioni dentro un vocale trascritto): è l'unica difesa verificabile
-   senza account.
-2. **Prenotazioni complete**: modifica e annullamento evento con la stessa coda di
-   approvazione della creazione; oggi esiste solo la creazione.
-3. **Canale ufficiale WhatsApp Cloud API**: toglie il rischio di restrizione del numero
-   (vedi `docs/WHATSAPP_BAN.md`); è un cambio di architettura, non una configurazione.
-4. **Multi-business**: il cambio più grande; richiede `business_id` in config, memoria,
-   audit e dashboard. Da pianificare, non improvvisare.
-
-Da provare su hardware e account reali, non da implementare: installazione pulita Linux e
-WSL2, macchina da 2 GB, 10 conversazioni in parallelo, backup ripristinato su un altro
-host, OCR con poppler/tesseract reali e API Groq/Google reali, prova dal telefono.
-6. **Cloud API WhatsApp**: valutazione separata, con costi e verifica di business Meta.
+1. **Prova reale WhatsApp + Google** (telefono e account dedicati): è l'unico
+   percorso che non può essere simulato in CI. Deve coprire messaggi, vocale,
+   foto, PDF, approvazione, email, evento, modifica, annullamento e riavvio.
+2. **Installazione pulita Linux/WSL2** su macchina nuova, con upgrade e rollback:
+   trasforma in evidenza quello che oggi è documentato ma non provato.
+3. **Archivio allegati opt-in** con retention e cancellazione GDPR: oggi i file
+   vengono letti e scartati per scelta; conservarli richiede una decisione
+   esplicita e una policy, non va attivato di default.
+4. **WhatsApp Cloud API ufficiale**: elimina il rischio di restrizione del numero,
+   ma è un cambio di architettura con costi e verifica Meta.
+5. **Multi-business**: `business_id` in configurazione, memoria, audit e dashboard;
+   da pianificare solo se il prodotto deve servire più attività.

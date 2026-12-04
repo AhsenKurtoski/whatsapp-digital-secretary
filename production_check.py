@@ -77,7 +77,14 @@ def check(base_url: str | None = None, config_path: Path | None = None) -> dict:
         except Exception:
             config = {}
     base = str(base_url or config.get("base_url") or "").strip().rstrip("/")
-    token = str((config.get("verification") or {}).get("google") or "").strip()
+    verification = config.get("verification") or {}
+    if not isinstance(verification, dict):
+        verification = {}
+    tokens = {
+        "google-site-verification": str(verification.get("google") or "").strip(),
+        "msvalidate.01": str(verification.get("bing") or "").strip(),
+        "yandex-verification": str(verification.get("yandex") or "").strip(),
+    }
     checks: list[dict] = []
 
     def add(name: str, ok: bool, detail: str = "") -> None:
@@ -94,11 +101,14 @@ def check(base_url: str | None = None, config_path: Path | None = None) -> dict:
         home["status"] == 200 and _same_site(base, home["url"]),
         f"HTTP {home['status']} {home['error']}".strip(),
     )
-    add(
-        "google-site-verification",
-        bool(token) and f'name="google-site-verification" content="{token}"' in html,
-        "token mancante in config" if not token else f"token {token[:8]}…",
-    )
+    for meta_name, token in tokens.items():
+        if meta_name != "google-site-verification" and not token:
+            continue
+        add(
+            meta_name,
+            bool(token) and f'name="{meta_name}" content="{token}"' in html,
+            "token mancante in config" if not token else f"token {token[:8]}…",
+        )
     add("canonical", f'<link rel="canonical" href="{base}/">' in html)
     for header in HEADERS:
         add(f"header {header}", bool(home["headers"].get(header)))

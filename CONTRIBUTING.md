@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve the WhatsApp Digital Secretary. This project aims to stay
+Thanks for helping improve Gina, the WhatsApp digital secretary. This project aims to stay
 small, readable and safe to self-host.
 
 ## Before you start
