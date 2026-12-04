@@ -8,6 +8,13 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **GA4 attivo** (`site/config.json`): la proprietà Gina usa il Measurement ID
+  `G-EG0Q66P4B1`. Il sito carica `gtag.js` solo dopo il consenso esplicito
+  (Consent Mode v2, `analytics_storage` negato di default); senza consenso nessuna
+  richiesta parte verso Google. Lo stesso vale per il contenitore Google Tag
+  Manager `GTM-K4S7729D` (`analytics.gtm_container_id`): il loader lo crea dentro
+  `load()`, senza l'iframe `noscript` del codice standard, e la CSP aggiornata
+  permette solo le connessioni verso `googletagmanager.com`.
 - **Gina brand everywhere**: the public site, Open Graph, JSON-LD `WebSite`/
   `SoftwareApplication`, manifest, `llms.txt`, PDF metadata, bridge names and
   user agents now say **Gina**, not a generic “Digital Secretary”. The site name
