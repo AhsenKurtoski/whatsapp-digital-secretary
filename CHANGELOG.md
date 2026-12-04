@@ -6,6 +6,18 @@ project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Landing page rifatta**: la home segue una struttura di conversione (hero con
+  una sola azione primaria, problema, quattro benefici, come funziona in tre
+  passi, prove verificabili nel repository, privacy, costi, FAQ, CTA finale) e
+  una sezione tagline con reveal parola per parola. Sistema visivo nuovo:
+  Manrope self-hosted (24 KB, preload), palette scura ammessa, scala
+  tipografica a passi, spaziature e raggi da token, navbar flottante con menu
+  mobile a tutta altezza, reveal via `IntersectionObserver`. Nessun dato
+  inventato: al posto di testimonianze ci sono i link a codice, test e modello
+  di sicurezza. Rimossi gradiente di sfondo e Inter.
+
 ### Added
 
 - **GA4 attivo** (`site/config.json`): la proprietà Gina usa il Measurement ID

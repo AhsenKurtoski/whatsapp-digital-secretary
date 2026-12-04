@@ -316,10 +316,13 @@ def self_test() -> int:
         broken = root / "broken"
         site_build.build(path, broken)
         index = broken / "index.html"
-        index.write_text(
-            index.read_text(encoding="utf-8").replace("<h1>", "<h1></h1><h1>", 1),
-            encoding="utf-8",
+        doubled = re.sub(
+            r"<h1\b[^>]*>",
+            lambda match: match.group(0) + "</h1><h1>",
+            index.read_text(encoding="utf-8"),
+            count=1,
         )
+        index.write_text(doubled, encoding="utf-8")
         report = audit(broken)
         assert not report["ok"]
         assert any("h1" in error for error in report["errors"])
