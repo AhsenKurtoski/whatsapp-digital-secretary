@@ -321,11 +321,14 @@ def build(config_path: Path, out_dir: Path, templates: Path | None = None,
     for asset in (
         "style.css", "app.js", "analytics.js", "favicon.svg", "og.jpg", "nottra-og.jpg",
         "dashboard-480.webp", "dashboard-720.webp", "dashboard-1080.webp", "dashboard-1440.webp",
+        "fonts/manrope-latin.woff2",
     ):
         source = templates / "assets" / asset
         if not source.is_file():
             _fail(f"asset mancante: {source}")
-        shutil.copy2(source, out_dir / "assets" / asset)
+        target = out_dir / "assets" / asset
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
     shutil.copy2(templates / "manifest.json", out_dir / "manifest.json")
     (out_dir / "assets" / "analytics.config.js").write_text(analytics_js, encoding="utf-8")
 

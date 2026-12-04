@@ -1,5 +1,6 @@
 """Sito pubblico: build SEO, verifica Google/Bing, analytics e security headers."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -168,7 +169,7 @@ class SiteBuildTests(unittest.TestCase):
                        'id="come-funziona"', 'id="privacy"', 'id="costi"',
                        'id="faq"', 'id="cta-title"'):
             self.assertIn(anchor, index, anchor)
-        self.assertEqual(index.count("<h1>"), 1)
+        self.assertEqual(len(re.findall(r"<h1\b", index)), 1)
         self.assertIn('"@type": "HowTo"', index)
         self.assertIn("Nessun abbonamento", index)
         self.assertIn("OpenClaw 2026.4.22", index)
@@ -377,7 +378,9 @@ class SeoAuditTests(unittest.TestCase):
         self.assertTrue(any("description" in error for error in report["errors"]))
 
     def test_two_h1_is_an_error(self):
-        self.write("index.html", self.read("index.html").replace("<h1>", "<h1>Doppio</h1><h1>", 1))
+        doubled = re.sub(r"<h1\b[^>]*>", lambda match: match.group(0) + "Doppio</h1><h1>",
+                         self.read("index.html"), count=1)
+        self.write("index.html", doubled)
         report = seo_audit.audit(self.out)
         self.assertFalse(report["ok"])
         self.assertTrue(any("h1" in error for error in report["errors"]))
