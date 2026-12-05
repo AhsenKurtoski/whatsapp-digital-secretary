@@ -30,7 +30,7 @@ Non serve: carta di credito, dominio, database esterno, account cloud a pagament
 Apri il terminale e incolla questi due comandi, uno alla volta:
 
 ```bash
-git clone https://github.com/Nottra/whatsapp-digital-secretary.git
+git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 ```
 

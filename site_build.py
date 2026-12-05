@@ -159,7 +159,7 @@ def _replacements(config: dict, base_url: str) -> dict[str, str]:
     site_name = _text(str(config.get("site_name") or ""), "site_name", 120)
     description = _text(str(config.get("description") or ""), "description", 300)
     owner_url = _url(
-        str(config.get("owner_url") or "https://github.com/Nottra"), "owner_url"
+        str(config.get("owner_url") or "https://github.com/nottra-dev"), "owner_url"
     )
     repo_url = _url(str(config.get("repo_url") or ""), "repo_url")
     security = _url(
@@ -294,7 +294,7 @@ def _security_txt(base_url: str, contact: str, today: datetime, repo_url: str) -
         "Preferred-Languages: it, en\n"
         f"Canonical: {base_url}/.well-known/security.txt\n"
         f"Policy: {repo_url}/blob/main/SECURITY.md\n"
-        "Acknowledgments: https://github.com/Nottra\n"
+        "Acknowledgments: https://github.com/nottra-dev\n"
     )
 
 
@@ -379,12 +379,12 @@ def self_test() -> int:
             "base_url": "https://example.com",
             "site_name": "Gina Test",
             "owner_name": "Nottra",
-            "owner_url": "https://github.com/Nottra",
-            "repo_url": "https://github.com/Nottra/whatsapp-digital-secretary",
+            "owner_url": "https://github.com/nottra-dev",
+            "repo_url": "https://github.com/nottra-dev/whatsapp-digital-secretary",
             "description": "Segreteria digitale WhatsApp self-hosted con approvazione umana e dashboard privata.",
             "analytics": {"ga4_measurement_id": "G-TEST12345", "cloudflare_token": ""},
             "verification": {"google": "google-token-123", "bing": "BING123456", "yandex": ""},
-            "security_txt_contact": "https://github.com/Nottra/whatsapp-digital-secretary/security/advisories/new",
+            "security_txt_contact": "https://github.com/nottra-dev/whatsapp-digital-secretary/security/advisories/new",
         }
         path = root / "config.json"
         path.write_text(json.dumps(config), encoding="utf-8")

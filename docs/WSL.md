@@ -34,7 +34,7 @@ Esempio di risposta quando manca tutto tranne WSL:
 🟡 Gateway: unknown
 
 Prossimo comando (wsl):
-  git clone https://github.com/Nottra/whatsapp-digital-secretary.git && cd whatsapp-digital-secretary
+  git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git && cd whatsapp-digital-secretary
   motivo: Cartella del repo non trovata nella home della distro.
 ```
 
@@ -43,7 +43,7 @@ quale distro interrogare. Se hai Python anche su Windows puoi lanciarlo da Power
 scaricando il solo script:
 
 ```powershell
-curl.exe -fsSL https://raw.githubusercontent.com/Nottra/whatsapp-digital-secretary/main/scripts/wsl_status.py -o "$env:TEMP\wsl_status.py"
+curl.exe -fsSL https://raw.githubusercontent.com/nottra-dev/whatsapp-digital-secretary/main/scripts/wsl_status.py -o "$env:TEMP\wsl_status.py"
 py "$env:TEMP\wsl_status.py"
 ```
 
@@ -124,7 +124,7 @@ openclaw --version
 
 ```bash
 cd ~
-git clone https://github.com/Nottra/whatsapp-digital-secretary.git
+git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 ```
 

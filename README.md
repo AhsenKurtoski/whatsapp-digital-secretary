@@ -4,10 +4,10 @@
 > This is an independent project: it is not a WhatsApp/Meta product and is not
 > affiliated with WhatsApp or Meta.
 
-[![CI](https://github.com/Nottra/whatsapp-digital-secretary/actions/workflows/ci.yml/badge.svg)](https://github.com/Nottra/whatsapp-digital-secretary/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Nottra/whatsapp-digital-secretary?color=5eead4&label=release)](https://github.com/Nottra/whatsapp-digital-secretary/releases)
+[![CI](https://github.com/nottra-dev/whatsapp-digital-secretary/actions/workflows/ci.yml/badge.svg)](https://github.com/nottra-dev/whatsapp-digital-secretary/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Nottra/whatsapp-digital-secretary?color=5eead4&label=release)](https://github.com/nottra-dev/whatsapp-digital-secretary/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-7dd3fc.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776ab.svg)](https://github.com/Nottra/whatsapp-digital-secretary/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-3776ab.svg)](https://github.com/nottra-dev/whatsapp-digital-secretary/actions/workflows/ci.yml)
 
 A self-hosted, private digital secretary for WhatsApp. It answers customers in your
 business tone, knows your services and prices, collects leads and appointment
@@ -38,7 +38,7 @@ quotes, and sends nothing without your go-ahead. Public site:
 | | |
 |---|---|
 | **Version** | [v1.5.0](CHANGELOG.md) (`pyproject.toml`) — inbound multimodality, fallbacks, web reading |
-| **CI on `main`** | [All checks passing](https://github.com/Nottra/whatsapp-digital-secretary/actions/workflows/ci.yml) (last verified 20 Nov 2026): unit tests, every Python self-test, email delivery tests, Apps Script bridge handlers, shell syntax |
+| **CI on `main`** | [All checks passing](https://github.com/nottra-dev/whatsapp-digital-secretary/actions/workflows/ci.yml) (last verified 20 Nov 2026): unit tests, every Python self-test, email delivery tests, Apps Script bridge handlers, shell syntax |
 | **Python** | 3.11, 3.12, 3.13 and 3.14, all covered by CI |
 | **Platform** | Linux or WSL2 with systemd user services (no Docker required) |
 | **License** | MIT |
@@ -343,7 +343,7 @@ customer data is sent to a third-party dashboard service.
 No API keys, no WhatsApp, no Google account:
 
 ```bash
-git clone https://github.com/Nottra/whatsapp-digital-secretary.git
+git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 python3 demo.py
 ```
@@ -355,7 +355,7 @@ your real installation is not touched.
 ## Quick start
 
 ```bash
-git clone https://github.com/Nottra/whatsapp-digital-secretary.git
+git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 bash install.sh
 ```
@@ -417,7 +417,7 @@ systemctl --user status openclaw-dashboard.service --no-pager
 If `git pull` says `not a git repository`, you are in the Windows folder instead of WSL:
 open Ubuntu and work in `~/whatsapp-digital-secretary` (see
 [`docs/WSL.md`](docs/WSL.md)). The latest release is
-[v1.4.0](https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.4.0):
+[v1.4.0](https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.4.0):
 if `git describe --tags` still shows `v1.1.1`, you are on the old one.
 
 ### WhatsApp connection
@@ -734,7 +734,7 @@ MIT-licensed CRM. The public site carries the same information on its
 
 - Portfolio: <https://nottra.netlify.app>
 - Personal site and contact form: <https://nottra.is-a.dev>
-- GitHub: <https://github.com/Nottra>
+- GitHub: <https://github.com/nottra-dev>
 - LinkedIn: <https://www.linkedin.com/in/Nottra-Nottra-397b00354>
 
 ## Contributing

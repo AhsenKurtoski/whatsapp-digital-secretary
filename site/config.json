@@ -2,8 +2,8 @@
   "base_url": "https://gina-secretary.vercel.app",
   "site_name": "Gina",
   "owner_name": "Nottra",
-  "owner_url": "https://github.com/Nottra",
-  "repo_url": "https://github.com/Nottra/whatsapp-digital-secretary",
+  "owner_url": "https://github.com/nottra-dev",
+  "repo_url": "https://github.com/nottra-dev/whatsapp-digital-secretary",
   "description": "Gina è la segretaria digitale WhatsApp che gira sul tuo computer: risponde ai clienti e prepara preventivi PDF, con ogni invio approvato dal titolare.",
   "locale": "it_IT",
   "language": "it",
@@ -17,5 +17,5 @@
     "bing": "",
     "yandex": ""
   },
-  "security_txt_contact": "https://github.com/Nottra/whatsapp-digital-secretary/security/advisories/new"
+  "security_txt_contact": "https://github.com/nottra-dev/whatsapp-digital-secretary/security/advisories/new"
 }

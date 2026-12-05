@@ -65,7 +65,7 @@ comando di installazione e attendi conferma prima di eseguirlo.
 
 ```bash
 cd ~
-git clone https://github.com/Nottra/whatsapp-digital-secretary.git
+git clone https://github.com/nottra-dev/whatsapp-digital-secretary.git
 cd whatsapp-digital-secretary
 python3 -m pip install -r requirements.txt   # oppure: sudo apt install python3-cryptography
 python3 doctor.py --offline

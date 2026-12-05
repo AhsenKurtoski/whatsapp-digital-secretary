@@ -1067,9 +1067,9 @@ project adheres to [Semantic Versioning](https://semver.org/).
 - Secrets stored outside the repository with `600` permissions.
 - Log redaction for phone numbers and message content.
 
-[1.0.1]: https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.0.1
-[1.1.0]: https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.1.0
-[Unreleased]: https://github.com/Nottra/whatsapp-digital-secretary/compare/v1.4.0...HEAD
-[1.4.0]: https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.4.0
-[1.1.1]: https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.1.1
-[1.0.0]: https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.0.0
+[1.0.1]: https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.0.1
+[1.1.0]: https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.1.0
+[Unreleased]: https://github.com/nottra-dev/whatsapp-digital-secretary/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.4.0
+[1.1.1]: https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.1.1
+[1.0.0]: https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.0.0

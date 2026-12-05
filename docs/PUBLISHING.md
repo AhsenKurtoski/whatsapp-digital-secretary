@@ -1,8 +1,8 @@
 # Publishing to GitHub
 
-The live repository is [Nottra/whatsapp-digital-secretary](https://github.com/Nottra/whatsapp-digital-secretary).
+The live repository is [Nottra/whatsapp-digital-secretary](https://github.com/nottra-dev/whatsapp-digital-secretary).
 It is public and MIT-licensed. The latest published release is
-[v1.4.0](https://github.com/Nottra/whatsapp-digital-secretary/releases/tag/v1.4.0)
+[v1.4.0](https://github.com/nottra-dev/whatsapp-digital-secretary/releases/tag/v1.4.0)
 (28 November 2026), whose notes live in
 [the v1.4.0 notes](releases/v1.4.0.md) and in the `## [1.4.0]` section of
 [CHANGELOG.md](../CHANGELOG.md).

@@ -50,8 +50,8 @@ individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing or otherwise unacceptable behaviour may be reported to
-the maintainers through the repository's [private report form](https://github.com/Nottra/whatsapp-digital-secretary/security/advisories/new)
-or by contacting [@Nottra](https://github.com/Nottra) directly on GitHub.
+the maintainers through the repository's [private report form](https://github.com/nottra-dev/whatsapp-digital-secretary/security/advisories/new)
+or by contacting [@Nottra](https://github.com/nottra-dev) directly on GitHub.
 All complaints will be reviewed and investigated promptly and fairly.
 
 Maintainers are obligated to respect the privacy and security of the reporter.
