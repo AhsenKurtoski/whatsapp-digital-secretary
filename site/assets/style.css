@@ -88,7 +88,12 @@ code {
   border-radius: var(--radius-sm);
 }
 
-/* Text styles */
+/* Text styles.
+   Le regole sugli elementi (h1, h2) esistono anche senza classe: la gerarchia
+   tipografica non deve dipendere dalla classe usata nel markup. */
+h1 { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+h2 { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; }
+
 .hero-title,
 .section h2,
 .legal h1 {
@@ -101,10 +106,9 @@ code {
   font-size: 36px;
   line-height: 40px;
   max-width: 680px;
-  background: linear-gradient(90deg, #ffffff, #9b9b9b);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  /* Testo pieno: il gradiente sul titolo era un espediente decorativo, non
+     informazione. La gerarchia la fanno misura, peso e spazio. */
+  color: var(--text);
 }
 .section h2,
 .legal h1 {
@@ -675,6 +679,8 @@ figcaption { color: var(--muted); font-size: 14px; line-height: 20px; margin-top
 @media (min-width: 900px) {
   body { font-size: 16px; }
   .hero { padding-top: var(--space-900); }
+  h1 { font-size: 60px; line-height: 60px; letter-spacing: -0.03em; }
+  h2 { font-size: 48px; line-height: 48px; }
   .hero-title { font-size: 60px; line-height: 60px; letter-spacing: -0.03em; text-wrap: initial; }
   .br-lg { display: inline; }
   .lead { font-size: 18px; line-height: 28px; }
